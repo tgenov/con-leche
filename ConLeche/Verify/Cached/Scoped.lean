@@ -316,9 +316,8 @@ theorem ofListEnvOk_footprint {E E₂ : Env}
   simp only [Bool.and_eq_true] at hT
   obtain ⟨⟨⟨hT1, hT2⟩, hT3⟩, hT4⟩ := hT
   have hall : ∀ {l : List Name} {n : Name},
-      l.all (fun n => (E.find? n).isSome && !E.isNatUncert n) = true → n ∈ l →
-      (E.find? n).isSome = true :=
-    fun hl hn => (Bool.and_eq_true _ _ |>.mp (List.all_eq_true.mp hl _ hn)).1
+      l.all (fun n => (E.find? n).isSome) = true → n ∈ l → (E.find? n).isSome = true :=
+    fun hl hn => List.all_eq_true.mp hl _ hn
   have hnat : natLitSupported E = true → ∀ n ∈ [natName, natZeroName, natSuccName],
       (E.find? n).isSome = true := by
     intro hl n hn

@@ -70,7 +70,7 @@ theorem natDep_of_ops (hops : NatOps env M) {c : Name} (hc : c ∈ ConLeche.natO
     {ci : ConstantInfo} (hf : env.find? c = some ci) {n : Name}
     (hn : n ∈ ConLeche.natOpDeps c) : ∃ ci', env.find? n = some ci' ∧ n ∉ env.natUncert :=
   let ⟨ci', h, _⟩ := ConLeche.natOpDepsOk_inv (hops c hc hunc ci hf).2.1 n hn
-  ⟨ci', h, ConLeche.natOpGuard_dep_not_uncert (hops c hc hunc ci hf).1 n hn⟩
+  ⟨ci', h, if hne : n = c then hne ▸ hunc else ConLeche.natOpGuard_dep_not_uncert (hops c hc hunc ci hf).1 n hn hne⟩
 
 /-! ## The structural operations on numerals -/
 

@@ -52,11 +52,11 @@ structure EnvExt (env₁ env₂ : Env) : Prop where
   reads `Char.ofNat`, which no term in hand need mention -/
   defs : ∀ n cv v h, env₂.find? n = some (.defnInfo cv v h) →
     env₁.find? n = some (.defnInfo cv v h)
-  natUncert : env₂.natUncert = env₁.natUncert
+  natUncert : ∀ c, (env₁.find? c).isSome = true → env₂.isNatUncert c = env₁.isNatUncert c
 
 /-- The extension of an environment by nothing. -/
 theorem EnvExt.refl {env : Env} (hS : StoredFacts env) : EnvExt env env :=
-  ⟨fun _ _ h => h, fun _ _ => rfl, hS, fun _ _ _ _ h => h, rfl⟩
+  ⟨fun _ _ h => h, fun _ _ => rfl, hS, fun _ _ _ _ h => h, fun _ _ => rfl⟩
 
 /-- Resolution in `env`. -/
 abbrev Res (env : Env) (e : Expr) : Prop := e.constsResolve env = true

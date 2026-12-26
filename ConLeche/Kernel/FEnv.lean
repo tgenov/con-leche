@@ -494,7 +494,7 @@ def natLitSupportedF (fe : FEnv) : Bool :=
 /-- `natOpGuard` through the index. -/
 def natOpGuardF (fe : FEnv) (c : Name) : Bool :=
   natLitSupportedF fe &&
-  (natOpDeps c).all (fun n => (fe.find? n).isSome && !fe.env.isNatUncert n) &&
+  (natOpDeps c).all (fun n => (fe.find? n).isSome && (n == c || !fe.env.isNatUncert n)) &&
   (if c = natBeqName || c = natBleName || natDivModNames.contains c then
     (match fe.find? boolTrueName with
       | some ci => ci.toConstantVal.levelParams.isEmpty &&

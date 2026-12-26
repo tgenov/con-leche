@@ -474,11 +474,13 @@ theorem appOfConst_inv {n : Name} {e : Expr} (h : appOfConst n e = true) :
 /-! ## The guard, inverted -/
 
 theorem natOpGuard_dep_not_uncert {c : Name} (h : natOpGuard env c = true) :
-    ∀ n ∈ natOpDeps c, n ∉ env.natUncert := by
+    ∀ n ∈ natOpDeps c, n ≠ c → n ∉ env.natUncert := by
   unfold natOpGuard at h
   simp only [Bool.and_eq_true] at h
-  intro n hn hm
+  intro n hn hne hm
   have h1 := (Bool.and_eq_true _ _ |>.mp (List.all_eq_true.mp h.1.2 n hn)).2
+  have hnc : (n == c) = false := beq_eq_false_iff_ne.mpr hne
+  rw [hnc, Bool.false_or] at h1
   simp only [Env.isNatUncert, Bool.not_eq_true'] at h1
   rw [List.contains_iff_mem.mpr hm] at h1
   exact nomatch h1
@@ -492,13 +494,16 @@ theorem natOpGuard_markNatUncert {c d : Name} (h : natOpGuard env c = true)
   have h1 := Bool.and_eq_true _ _ |>.mp (List.all_eq_true.mp h.1.2 n hn)
   have hne : n ≠ d := fun he => hd (he ▸ hn)
   refine Bool.and_eq_true _ _ |>.mpr ⟨h1.1, ?_⟩
-  simp only [Env.isNatUncert, Env.markNatUncert, Bool.not_eq_true'] at h1 ⊢
-  cases hc : (d :: env.natUncert).contains n with
-  | false => rfl
-  | true =>
-    rcases List.mem_cons.mp (List.contains_iff_mem.mp hc) with rfl | hm
-    · exact absurd rfl hne
-    · rw [List.contains_iff_mem.mpr hm] at h1; exact nomatch h1
+  rcases Bool.or_eq_true _ _ |>.mp h1.2 with hself | hnu
+  · rw [hself, Bool.true_or]
+  · refine Bool.or_eq_true _ _ |>.mpr (Or.inr ?_)
+    simp only [Env.isNatUncert, Env.markNatUncert, Bool.not_eq_true'] at hnu ⊢
+    cases hc : (d :: env.natUncert).contains n with
+    | false => rfl
+    | true =>
+      rcases List.mem_cons.mp (List.contains_iff_mem.mp hc) with rfl | hm
+      · exact absurd rfl hne
+      · rw [List.contains_iff_mem.mpr hm] at hnu; exact nomatch hnu
 
 /-- Everything `natOpGuard` checked, as separate facts. -/
 theorem natOpGuard_inv {c : Name} (h : natOpGuard env c = true) :

@@ -463,7 +463,7 @@ theorem natOpDepsOkS_install {M : Name → List Nat → V} (hops : NatOps env M)
       rwa [find?_consC_ne (fun h => hne h.symm)] at hs2
     obtain ⟨cin, hfn⟩ := Option.isSome_iff_exists.mp hsE
     have hnm := ConLeche.natOpDeps_mem hc hn
-    have hunc : n ∉ env.natUncert := ConLeche.natOpGuard_dep_not_uncert hg n hn
+    have hunc : n ∉ env.natUncert := ConLeche.natOpGuard_dep_not_uncert hg n hn hne
     have hok : (ConLeche.natOpDeps n).all (ConLeche.natOpPinnedOk env) = true := by
       rcases hnm with hm | hm
       · exact (hops n hm hunc cin hfn).2.1

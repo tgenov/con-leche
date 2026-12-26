@@ -361,8 +361,7 @@ theorem reduceNat_rel {e : Expr} (he : Res env₁ e) :
           obtain ⟨hcf, ha'⟩ := res_app.mp hf
           have hc := res_const.mp hcf
           simp only [reduceNat]
-          rw [show env₂.isNatUncert c = env₁.isNatUncert c from by
-            simp [Env.isNatUncert, hx.natUncert]]
+          rw [hx.natUncert c hc]
           refine Rel.ite (fun hcond => ?_) fun _ => ?_
           rotate_left
           · refine Rel.ite (fun _ => ?_) fun _ => Rel.ok resO_none

@@ -284,8 +284,8 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
     rcases hc with rfl | rfl <;> exact ⟨by decide, by decide⟩
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName hdepmem.1
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName hdepmem.2
-  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName hdepmem.1
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName hdepmem.2
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName hdepmem.1 (by rcases hc with rfl | rfl <;> decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName hdepmem.2 (by rcases hc with rfl | rfl <;> decide)
   intro a b
   induction a using Nat.strongRecOn with
   | ind a ih =>
@@ -405,7 +405,7 @@ theorem natOpS_gcd (hops : NatOps env M) (hnh : NatHeads env M)
   have hdeps := ConLeche.natOpDepsOk_inv hpins
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -441,9 +441,9 @@ theorem natOpS_shiftLeft (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
-  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
-  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide) (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide) (by decide)
   intro a b
   induction b using Nat.strongRecOn generalizing a with
   | ind b ih =>
@@ -484,8 +484,8 @@ theorem natOpS_shiftRight (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
-  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide) (by decide)
   intro a b
   induction b using Nat.strongRecOn generalizing a with
   | ind b ih =>
@@ -527,9 +527,9 @@ theorem natOpS_land (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
-  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
-  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide) (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide) (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -579,10 +579,10 @@ theorem natOpS_lor (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
-  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
-  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
-  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide) (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide) (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide) (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -633,9 +633,9 @@ theorem natOpS_xor (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
-  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
-  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
-  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide) (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide) (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide) (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>

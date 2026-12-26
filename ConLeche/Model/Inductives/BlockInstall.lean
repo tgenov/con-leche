@@ -78,9 +78,9 @@ theorem consCtors
       (l.map fun x => (ci x).name).Nodup → (∀ x ∈ l, env'.find? (ci x).name = none) →
       (∀ n, (envB.find? n).isSome = true → (env'.find? n).isSome = true) →
       AgreeOn envB MB m'.M → OffBase env' m'.M → LfpCover m' ex →
-      ∃ m'' : EnvModel V ⟨(l.map ci).reverse ++ env'.consts, env'.tables⟩,
+      ∃ m'' : EnvModel V ⟨(l.map ci).reverse ++ env'.consts, env'.tables, env'.natUncert⟩,
         AgreeOn env' m'.M m''.M ∧ m''.lfpBlocks = m'.lfpBlocks ∧
-        OffBase ⟨(l.map ci).reverse ++ env'.consts, env'.tables⟩ m''.M ∧ LfpCover m'' ex ∧
+        OffBase ⟨(l.map ci).reverse ++ env'.consts, env'.tables, env'.natUncert⟩ m''.M ∧ LfpCover m'' ex ∧
         ∀ x ∈ l, m''.M (ci x).name = L x
   | [], env', m', _, _, _, _, hoff, hcov => ⟨m', fun _ _ => rfl, rfl, hoff, hcov,
       fun _ h => nomatch h⟩
@@ -126,8 +126,8 @@ theorem consCtors
       (hcov.cons hfresh rfl (fun n hn => hn)
         (fun _ _ h => by rw [hcx] at h; exact nomatch h) (fun n hn => Or.inl hn)
         (fun _ _ _ _ _ C hC => Or.inl (hhead x C hC)))
-    have he : (⟨((x :: l).map ci).reverse ++ env'.consts, env'.tables⟩ : Env) =
-        ⟨(l.map ci).reverse ++ (env'.consC (ci x)).consts, (env'.consC (ci x)).tables⟩ := by
+    have he : (⟨((x :: l).map ci).reverse ++ env'.consts, env'.tables, env'.natUncert⟩ : Env) =
+        ⟨(l.map ci).reverse ++ (env'.consC (ci x)).consts, (env'.consC (ci x)).tables, (env'.consC (ci x)).natUncert⟩ := by
       simp
     rw [he]
     refine ⟨m'', fun n hn => (hag₀ n hn).trans (hag'' n (hfind n hn)), hL'', hoff'', hcov'',
@@ -170,6 +170,23 @@ theorem consBlockCtors_tables (nP : Nat) :
     rw [show ConLeche.consBlockCtors nP ((T, l) :: L) env
       = ConLeche.consBlockCtors nP L (ConLeche.consSumCtors nP T l env) from rfl,
       consBlockCtors_tables nP L, consSumCtors_tables]
+
+omit [SetTheory V] in
+theorem consSumCtors_natUncert (nP : Nat) (T : Name) :
+    ∀ (L : List (ConstantVal × Nat)) (env : Env),
+      (ConLeche.consSumCtors nP T L env).natUncert = env.natUncert
+  | [], _ => rfl
+  | _ :: rest, _ => consSumCtors_natUncert nP T rest _
+
+omit [SetTheory V] in
+theorem consBlockCtors_natUncert (nP : Nat) :
+    ∀ (L : List (Name × List (ConstantVal × Nat))) (env : Env),
+      (ConLeche.consBlockCtors nP L env).natUncert = env.natUncert
+  | [], _ => rfl
+  | (T, l) :: L, env => by
+    rw [show ConLeche.consBlockCtors nP ((T, l) :: L) env
+      = ConLeche.consBlockCtors nP L (ConLeche.consSumCtors nP T l env) from rfl,
+      consBlockCtors_natUncert nP L, consSumCtors_natUncert]
 
 omit [SetTheory V] in
 theorem consBlockCtors_consts (nP : Nat) :
@@ -233,7 +250,8 @@ omit [SetTheory V] in
 theorem consBlockCtors_eq_list (p : BlockShape) (env : Env) :
     ConLeche.consBlockCtors p.nP p.ctorGroups env =
       ⟨((ctorIx p).map (ctorCI p)).reverse ++ env.consts, env.tables, env.natUncert⟩ := by
-  rw [← ctorGroups_flat, ← consBlockCtors_consts, ← consBlockCtors_tables p.nP p.ctorGroups env]
+  rw [← ctorGroups_flat, ← consBlockCtors_consts, ← consBlockCtors_tables p.nP p.ctorGroups env,
+      ← consBlockCtors_natUncert p.nP p.ctorGroups env]
 
 omit [SetTheory V] in
 theorem ctorIx_names (p : BlockShape) :
@@ -696,7 +714,7 @@ theorem blockCtors_model (m : EnvModel V env) (hoff : OffBase env m.M) (hcov : L
       ctorIx_names, hallC]
     exact hndC
   have hext : ∀ n ci', env₁.find? n = some ci' →
-      Env.find? ⟨((ctorIx p₁).attach.map ci).reverse ++ env₁.consts, env₁.tables⟩ n = some ci' := by
+      Env.find? ⟨((ctorIx p₁).attach.map ci).reverse ++ env₁.consts, env₁.tables, env₁.natUncert⟩ n = some ci' := by
     intro n ci' hf
     show List.find? _ (((ctorIx p₁).attach.map ci).reverse ++ env₁.consts) = _
     rw [List.find?_append]
@@ -711,7 +729,7 @@ theorem blockCtors_model (m : EnvModel V env) (hoff : OffBase env m.M) (hcov : L
     rw [hnone]
     exact hf
   have hfindC : ∀ x : ι, Env.find? ⟨((ctorIx p₁).attach.map ci).reverse ++ env₁.consts,
-      env₁.tables⟩ (ci x).name = some (ci x) := fun x =>
+      env₁.tables, env₁.natUncert⟩ (ci x).name = some (ci x) := fun x =>
     find?_append_nodup hnew (List.mem_reverse.mpr (List.mem_map_of_mem (List.mem_attach _ x))) _
   have hag₂' : AgreeOn env m.M m₂.M := fun n hn => (hagF n hn).trans (hag₂ n (by
     rw [henv₁ n hn]; exact hn))

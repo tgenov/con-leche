@@ -453,7 +453,7 @@ theorem blockTables_towerOk (m : EnvModel V env) (hoff : OffBase env m.M)
         subst hms
         have hpush : E'.pushDelta [] (⟨(blkMem p₁ i).declared.name, p₁.lps, p₁.nP, ctor.1.name,
             ctor.2, bodies⟩ :: Qr) = (⟨E'.consts, ⟨(blkMem p₁ i).declared.name, p₁.lps, p₁.nP,
-              ctor.1.name, ctor.2, bodies⟩ :: E'.tables⟩ : Env).pushDelta [] Qr := by
+              ctor.1.name, ctor.2, bodies⟩ :: E'.tables, E'.natUncert⟩ : Env).pushDelta [] Qr := by
           simp [Env.pushDelta]
         rw [hpush]
         obtain ⟨htbl, hent⟩ := hlaw i ctor bodies E' hik hsc hb hE

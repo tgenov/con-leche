@@ -599,7 +599,7 @@ theorem strFrame_of (m : EnvModel V env) (hg : ConLeche.strCertEnvGuard env = tr
     StrFrame m.M := by
   unfold ConLeche.strCertEnvGuard at hg
   simp only [Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at hg
-  obtain ⟨⟨⟨hsup, ⟨hAdd, hAddU⟩, ⟨hDiv, -⟩, ⟨hMod, -⟩, ⟨hBle, hBleU⟩, ⟨hEq, -⟩, -, -⟩, -⟩, hIV⟩ := hg
+  obtain ⟨⟨⟨⟨⟨hsup, hAdd, hDiv, hMod, hBle, hEq, -, -⟩, hAddU⟩, hBleU⟩, -⟩, hIV⟩ := hg
   have notUnc : ∀ {n : Name}, !env.isNatUncert n = true → n ∉ env.natUncert := fun {n} h hm => by
     have h1 : env.natUncert.contains n = false := by
       simpa [ConLeche.Env.isNatUncert] using h

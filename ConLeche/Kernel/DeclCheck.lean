@@ -366,7 +366,8 @@ def checkStrCertsF (ops : CheckerOps m) (fe : FEnv) :
 def strCertEnvGuardF (fe : FEnv) : Bool :=
   byteLitSupportedF fe &&
   [natAddName, natDivName, natModName, natBleName, eqName, boolName, boolTrueName].all
-    (fun n => (fe.find? n).isSome && !fe.env.isNatUncert n) &&
+    (fun n => (fe.find? n).isSome) &&
+  !fe.env.isNatUncert natAddName && !fe.env.isNatUncert natBleName &&
   (match fe.find? listUtf8EncodeName with
    | some (.defnInfo cv _ _) => cv.levelParams.isEmpty
    | _ => false) &&
@@ -482,8 +483,8 @@ def checkOfListLoopF (ops : CheckerOps m) (fe : FEnv) (c : Name) (v : Expr) :
 /-- `charOfNatEnvGuard` through the index. -/
 def charOfNatEnvGuardF (fe : FEnv) : Bool :=
   natLitSupportedF fe &&
-    [natBleName, eqName, boolName, boolTrueName].all
-      (fun n => (fe.find? n).isSome && !fe.env.isNatUncert n)
+    [natBleName, eqName, boolName, boolTrueName].all (fun n => (fe.find? n).isSome) &&
+    !fe.env.isNatUncert natBleName
 
 /-- `ofListEnvOk` through the index. -/
 def ofListEnvOkF (fe fe2 : FEnv) (c : Name) : Bool :=

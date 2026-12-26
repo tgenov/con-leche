@@ -335,7 +335,7 @@ theorem ofListEnvOk_footprint {E E₂ : Env}
     obtain ⟨⟨-, htab⟩, hg⟩ := hrest
     unfold strCertEnvGuard at hg
     simp only [Bool.and_eq_true] at hg
-    obtain ⟨⟨⟨hbl, hl⟩, hu⟩, -⟩ := hg
+    obtain ⟨⟨⟨⟨⟨hbl, hl⟩, -⟩, -⟩, hu⟩, -⟩ := hg
     have hnat' := hnat (byteLitSupported_inv hbl).1
     have hSt := strTableOk_stored htab
     have hstrFp := hstr htab
@@ -364,7 +364,7 @@ theorem ofListEnvOk_footprint {E E₂ : Env}
     obtain ⟨-, hg⟩ := hrest
     unfold charOfNatEnvGuard at hg
     simp only [Bool.and_eq_true] at hg
-    obtain ⟨hnl, hl⟩ := hg
+    obtain ⟨⟨hnl, hl⟩, -⟩ := hg
     simp only [hs, ↓reduceIte, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact hCs

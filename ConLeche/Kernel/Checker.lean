@@ -502,7 +502,8 @@ Prop`. -/
 def strCertEnvGuard (env : Env) : Bool :=
   byteLitSupported env &&
   [natAddName, natDivName, natModName, natBleName, eqName, boolName, boolTrueName].all
-    (fun n => (env.find? n).isSome && !env.isNatUncert n) &&
+    (fun n => (env.find? n).isSome) &&
+  !env.isNatUncert natAddName && !env.isNatUncert natBleName &&
   (match env.find? listUtf8EncodeName with
    | some (.defnInfo cv _ _) => cv.levelParams.isEmpty
    | _ => false) &&
@@ -723,8 +724,8 @@ def checkOfListLoop (ops : CheckerOps m) (env : Env) (c : Name) (v : Expr) :
 projections: the `Nat` literal's support, `Nat.ble`, the pinned `Eq`, `Bool` and `Bool.true`. -/
 def charOfNatEnvGuard (env : Env) : Bool :=
   natLitSupported env &&
-    [natBleName, eqName, boolName, boolTrueName].all
-      (fun n => (env.find? n).isSome && !env.isNatUncert n)
+    [natBleName, eqName, boolName, boolTrueName].all (fun n => (env.find? n).isSome) &&
+    !env.isNatUncert natBleName
 
 /-- **What `c`'s certificates need** (`c` `String.ofList` or `Char.ofNat`), in the environment
 `env` before its definition and `env2` after: `Char : Type` and the code point's projections

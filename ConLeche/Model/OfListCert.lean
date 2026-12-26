@@ -1185,7 +1185,7 @@ theorem charOfNatLawS_install (m : EnvModel V env) (hoff : OffBase env m.M)
   obtain ⟨⟨hCt, hTw⟩, -, hgN⟩ := hgE
   unfold ConLeche.charOfNatEnvGuard at hgN
   simp only [Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at hgN
-  obtain ⟨hs, ⟨hBle, hBleU⟩, ⟨hEq, -⟩, ⟨hBo, -⟩, -⟩ := hgN
+  obtain ⟨⟨hs, hBle, hEq, hBo, -⟩, hBleU⟩ := hgN
   have hBleN : ConLeche.natBleName ∉ env.natUncert := fun hm => by
     simp only [ConLeche.Env.isNatUncert, Bool.not_eq_true'] at hBleU
     rw [List.contains_iff_mem.mpr hm] at hBleU; exact nomatch hBleU

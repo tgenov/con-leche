@@ -833,7 +833,7 @@ theorem strLawS_step {env env₂ : Env} {d : Declaration} (m : EnvModel V env)
       simp only [ConLeche.strGateOk, Bool.and_eq_true] at hgate; exact hgate.2
     have hg := hrun.1
     simp only [ConLeche.strCertEnvGuard, Bool.and_eq_true] at hg
-    obtain ⟨⟨⟨hbyte, -⟩, -⟩, hV⟩ := hg
+    obtain ⟨⟨⟨⟨⟨hbyte, -⟩, -⟩, -⟩, -⟩, hV⟩ := hg
     have hbs := ConLeche.byteLitStored_of_supported hbyte
     obtain ⟨ciV, hfV⟩ : ∃ ci, env.find? ConLeche.byteArrayIsValidUTF8Name = some ci := by
       revert hV

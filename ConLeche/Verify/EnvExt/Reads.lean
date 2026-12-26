@@ -33,7 +33,8 @@ structure StoredFacts (env : Env) : Prop where
       (env.find? natSuccName).isSome = true
   recCtors : RecCtorsStored env
   tableCtors : ∀ T tbl, env.findTable? T = some tbl → (env.find? tbl.ctor).isSome = true
-  boolCtors : (env.find? natBeqName).isSome = true ∨ (env.find? natBleName).isSome = true →
+  boolCtors : ((env.find? natBeqName).isSome = true ∧ env.isNatUncert natBeqName = false) ∨
+      ((env.find? natBleName).isSome = true ∧ env.isNatUncert natBleName = false) →
     (env.find? boolTrueName).isSome = true ∧ (env.find? boolFalseName).isSome = true
 
 /-- An entry's constructor is its table's. -/
@@ -51,10 +52,11 @@ structure EnvExt (env₁ env₂ : Env) : Prop where
   reads `Char.ofNat`, which no term in hand need mention -/
   defs : ∀ n cv v h, env₂.find? n = some (.defnInfo cv v h) →
     env₁.find? n = some (.defnInfo cv v h)
+  natUncert : env₂.natUncert = env₁.natUncert
 
 /-- The extension of an environment by nothing. -/
 theorem EnvExt.refl {env : Env} (hS : StoredFacts env) : EnvExt env env :=
-  ⟨fun _ _ h => h, fun _ _ => rfl, hS, fun _ _ _ _ h => h⟩
+  ⟨fun _ _ h => h, fun _ _ => rfl, hS, fun _ _ _ _ h => h, rfl⟩
 
 /-- Resolution in `env`. -/
 abbrev Res (env : Env) (e : Expr) : Prop := e.constsResolve env = true

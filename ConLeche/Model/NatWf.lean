@@ -284,6 +284,8 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
     rcases hc with rfl | rfl <;> exact ⟨by decide, by decide⟩
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName hdepmem.1
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName hdepmem.2
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName hdepmem.1
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName hdepmem.2
   intro a b
   induction a using Nat.strongRecOn with
   | ind a ih =>
@@ -300,7 +302,7 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
             (M ConLeche.natZeroName [])))
           (natLitVal M 0)
           = M ConLeche.boolFalseName [] := by
-        have h := natOpS_ble hops hnh hfbl 1 0
+        have h := natOpS_ble hops hnh hblU hfbl 1 0
         rw [natLitVal_one] at h
         rw [h, ite_eq_right (by omega)]
       rw [hzero h1]
@@ -314,14 +316,14 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
             (natLitVal M b))
             (natLitVal M a)
             = M ConLeche.boolTrueName [] := by
-          rw [natOpS_ble hops hnh hfbl b a, ite_eq_left hba]
+          rw [natOpS_ble hops hnh hblU hfbl b a, ite_eq_left hba]
         have h2 : SetTheory.app (SetTheory.app
             (M ConLeche.natBleName [])
             (SetTheory.app (M ConLeche.natSuccName [])
               (M ConLeche.natZeroName [])))
             (natLitVal M b)
             = M ConLeche.boolTrueName [] := by
-          have h := natOpS_ble hops hnh hfbl 1 b
+          have h := natOpS_ble hops hnh hblU hfbl 1 b
           rw [natLitVal_one] at h
           rw [h, ite_eq_left (by omega)]
         have hsub : SetTheory.app (SetTheory.app
@@ -329,7 +331,7 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
             (natLitVal M a))
             (natLitVal M b)
             = natLitVal M ((a - b)) :=
-          natOpS_sub hops hnh hfsu a b
+          natOpS_sub hops hnh hsuU hfsu a b
         have hlt : a - b < a := Nat.sub_lt (by omega) (by omega)
         have hih := ih (a - b) hlt
         rw [hrec h1 h2, hsub, hih]
@@ -348,7 +350,7 @@ theorem natOpS_divmod (hops : NatOps env M) (hnh : NatHeads env M)
             (natLitVal M b))
             (natLitVal M a)
             = M ConLeche.boolFalseName [] := by
-          rw [natOpS_ble hops hnh hfbl b a, ite_eq_right hba]
+          rw [natOpS_ble hops hnh hblU hfbl b a, ite_eq_right hba]
         rw [hgt h1]
         have hab : a < b := by omega
         by_cases hcd : c = ConLeche.natDivName
@@ -403,6 +405,7 @@ theorem natOpS_gcd (hops : NatOps env M) (hnh : NatHeads env M)
   have hdeps := ConLeche.natOpDepsOk_inv hpins
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -411,10 +414,10 @@ theorem natOpS_gcd (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases ha0 : a = 0
     · subst ha0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1, Nat.gcd_zero_left]
-    · have h1 := natOpS_ble hops hnh hfbl 1 a
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 a
       rw [hrec (by rw [h1, ite_eq_left (by omega)]),
         natOpS_mod hops hnh hdm hfmo b a,
         ih (b % a) (Nat.mod_lt _ (by omega)) a, Nat.gcd_rec a b]
@@ -438,6 +441,9 @@ theorem natOpS_shiftLeft (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
   intro a b
   induction b using Nat.strongRecOn generalizing a with
   | ind b ih =>
@@ -446,14 +452,14 @@ theorem natOpS_shiftLeft (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases hb0 : b = 0
     · subst hb0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1]
       exact rfl
-    · have h1 := natOpS_ble hops hnh hfbl 1 b
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 b
       rw [ite_eq_left (by omega)] at h1
-      rw [hrec h1, natOpS_mul hops hnh hfmu 2 a,
-        natOpS_sub hops hnh hfsu b 1,
+      rw [hrec h1, natOpS_mul hops hnh hmuU hfmu 2 a,
+        natOpS_sub hops hnh hsuU hfsu b 1,
         ih (b - 1) (by omega) (2 * a)]
       obtain ⟨k, rfl⟩ : ∃ k, b = k + 1 := ⟨b - 1, by omega⟩
       simp only [Nat.add_sub_cancel]
@@ -478,6 +484,8 @@ theorem natOpS_shiftRight (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfbl, -⟩ := hdeps ConLeche.natBleName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
   intro a b
   induction b using Nat.strongRecOn generalizing a with
   | ind b ih =>
@@ -486,13 +494,13 @@ theorem natOpS_shiftRight (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases hb0 : b = 0
     · subst hb0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1]
       exact rfl
-    · have h1 := natOpS_ble hops hnh hfbl 1 b
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 b
       rw [ite_eq_left (by omega)] at h1
-      rw [hrec h1, natOpS_sub hops hnh hfsu b 1,
+      rw [hrec h1, natOpS_sub hops hnh hsuU hfsu b 1,
         ih (b - 1) (by omega) a,
         natOpS_div hops hnh hdm hfdi (Nat.shiftRight a (b - 1)) 2]
       obtain ⟨k, rfl⟩ : ∃ k, b = k + 1 := ⟨b - 1, by omega⟩
@@ -519,6 +527,9 @@ theorem natOpS_land (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -527,20 +538,20 @@ theorem natOpS_land (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases ha0 : a = 0
     · subst ha0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1, show Nat.land 0 b = 0 from PinGen.landBaseCert 0 b rfl]
       exact rfl
-    · have h1 := natOpS_ble hops hnh hfbl 1 a
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 a
       rw [ite_eq_left (by omega)] at h1
       rw [hrec h1, natOpS_div hops hnh hdm hfdi a 2,
         natOpS_div hops hnh hdm hfdi b 2,
         ih (a / 2) (Nat.div_lt_self (by omega) (by omega)) (b / 2),
-        natOpS_mul hops hnh hfmu 2 (Nat.land (a / 2) (b / 2)),
+        natOpS_mul hops hnh hmuU hfmu 2 (Nat.land (a / 2) (b / 2)),
         natOpS_mod hops hnh hdm hfmo a 2,
         natOpS_mod hops hnh hdm hfmo b 2,
-        natOpS_mul hops hnh hfmu (a % 2) (b % 2),
-        natOpS_add hops hnh hfad
+        natOpS_mul hops hnh hmuU hfmu (a % 2) (b % 2),
+        natOpS_add hops hnh hadU hfad
           (2 * Nat.land (a / 2) (b / 2)) _,
         show Nat.land a b = 2 * Nat.land (a / 2) (b / 2) + _ from
           PinGen.landRecCert a b
@@ -568,6 +579,10 @@ theorem natOpS_lor (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
   obtain ⟨_, hfsu, -⟩ := hdeps ConLeche.natSubName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
+  have hsuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natSubName (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -576,22 +591,22 @@ theorem natOpS_lor (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases ha0 : a = 0
     · subst ha0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1, show Nat.lor 0 b = b from PinGen.lorBaseCert 0 b rfl]
-    · have h1 := natOpS_ble hops hnh hfbl 1 a
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 a
       rw [ite_eq_left (by omega)] at h1
       rw [hrec h1, natOpS_div hops hnh hdm hfdi a 2,
         natOpS_div hops hnh hdm hfdi b 2,
         ih (a / 2) (Nat.div_lt_self (by omega) (by omega)) (b / 2),
-        natOpS_mul hops hnh hfmu 2 (Nat.lor (a / 2) (b / 2)),
+        natOpS_mul hops hnh hmuU hfmu 2 (Nat.lor (a / 2) (b / 2)),
         natOpS_mod hops hnh hdm hfmo a 2,
         natOpS_mod hops hnh hdm hfmo b 2,
-        natOpS_add hops hnh hfad (a % 2) (b % 2),
-        natOpS_mul hops hnh hfmu (a % 2) (b % 2),
-        natOpS_sub hops hnh hfsu (a % 2 + b % 2)
+        natOpS_add hops hnh hadU hfad (a % 2) (b % 2),
+        natOpS_mul hops hnh hmuU hfmu (a % 2) (b % 2),
+        natOpS_sub hops hnh hsuU hfsu (a % 2 + b % 2)
           (a % 2 * (b % 2)),
-        natOpS_add hops hnh hfad
+        natOpS_add hops hnh hadU hfad
           (2 * Nat.lor (a / 2) (b / 2)) _,
         show Nat.lor a b = 2 * Nat.lor (a / 2) (b / 2) + _ from
           PinGen.lorRecCert a b
@@ -618,6 +633,9 @@ theorem natOpS_xor (hops : NatOps env M) (hnh : NatHeads env M)
   obtain ⟨_, hfmu, -⟩ := hdeps ConLeche.natMulName (by decide)
   obtain ⟨_, hfdi, -⟩ := hdeps ConLeche.natDivName (by decide)
   obtain ⟨_, hfmo, -⟩ := hdeps ConLeche.natModName (by decide)
+  have hblU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natBleName (by decide)
+  have hadU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natAddName (by decide)
+  have hmuU := ConLeche.natOpGuard_dep_not_uncert hg ConLeche.natMulName (by decide)
   intro a b
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -626,20 +644,20 @@ theorem natOpS_xor (hops : NatOps env M) (hnh : NatHeads env M)
         (natLitS_mem hnh hs b))
     by_cases ha0 : a = 0
     · subst ha0
-      have h1 := natOpS_ble hops hnh hfbl 1 0
+      have h1 := natOpS_ble hops hnh hblU hfbl 1 0
       rw [ite_eq_right (by omega)] at h1
       rw [hbase h1, show Nat.xor 0 b = b from PinGen.xorBaseCert 0 b rfl]
-    · have h1 := natOpS_ble hops hnh hfbl 1 a
+    · have h1 := natOpS_ble hops hnh hblU hfbl 1 a
       rw [ite_eq_left (by omega)] at h1
       rw [hrec h1, natOpS_div hops hnh hdm hfdi a 2,
         natOpS_div hops hnh hdm hfdi b 2,
         ih (a / 2) (Nat.div_lt_self (by omega) (by omega)) (b / 2),
-        natOpS_mul hops hnh hfmu 2 (Nat.xor (a / 2) (b / 2)),
+        natOpS_mul hops hnh hmuU hfmu 2 (Nat.xor (a / 2) (b / 2)),
         natOpS_mod hops hnh hdm hfmo a 2,
         natOpS_mod hops hnh hdm hfmo b 2,
-        natOpS_add hops hnh hfad (a % 2) (b % 2),
+        natOpS_add hops hnh hadU hfad (a % 2) (b % 2),
         natOpS_mod hops hnh hdm hfmo (a % 2 + b % 2) 2,
-        natOpS_add hops hnh hfad
+        natOpS_add hops hnh hadU hfad
           (2 * Nat.xor (a / 2) (b / 2)) _,
         show Nat.xor a b = 2 * Nat.xor (a / 2) (b / 2) + _ from
           PinGen.xorRecCert a b

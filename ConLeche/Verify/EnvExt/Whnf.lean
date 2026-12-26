@@ -101,13 +101,14 @@ theorem byteLit_ext_of_raw (hx : EnvExt env₁ env₂) {w : Expr} {b : ByteArray
       hx.find_of_isSome h11, hx.find_of_isSome h12]
 
 theorem res_natOpResult (hf : StoredFacts env₁) {c : Name} {a b : Nat} {x : Expr}
-    (hs : (env₁.find? c).isSome = true)
+    (hs : (env₁.find? c).isSome = true) (hunc : env₁.isNatUncert c = false)
     (hn : (env₁.find? natName).isSome = true ∨ (env₁.find? natZeroName).isSome = true ∨
       (env₁.find? natSuccName).isSome = true)
     (h : natOpResult c a b = some x) : Res env₁ x := by
   rcases natOpResult_cases h with ⟨n, rfl⟩ | ⟨hc, hx⟩
   · exact res_natLit hf hn n
-  · obtain ⟨ht, hfa⟩ := hf.boolCtors (by rcases hc with rfl | rfl; exact .inl hs; exact .inr hs)
+  · obtain ⟨ht, hfa⟩ := hf.boolCtors
+      (by rcases hc with rfl | rfl; exact .inl ⟨hs, hunc⟩; exact .inr ⟨hs, hunc⟩)
     rcases hx with rfl | rfl
     · exact res_const.mpr ht
     · exact res_const.mpr hfa
@@ -360,7 +361,9 @@ theorem reduceNat_rel {e : Expr} (he : Res env₁ e) :
           obtain ⟨hcf, ha'⟩ := res_app.mp hf
           have hc := res_const.mp hcf
           simp only [reduceNat]
-          refine Rel.ite (fun _ => ?_) fun _ => ?_
+          rw [show env₂.isNatUncert c = env₁.isNatUncert c from by
+            simp [Env.isNatUncert, hx.natUncert]]
+          refine Rel.ite (fun hcond => ?_) fun _ => ?_
           rotate_left
           · refine Rel.ite (fun _ => ?_) fun _ => Rel.ok resO_none
             refine Rel.bind (K.whnf d ha') fun w₁ hw₁ => ?_
@@ -386,7 +389,7 @@ theorem reduceNat_rel {e : Expr} (he : Res env₁ e) :
               cases rawNatLit? w₂ with
               | none => exact Rel.ok resO_none
               | some n₂ =>
-                exact Rel.ok fun x h => res_natOpResult hx.facts hc
+                exact Rel.ok fun x h => res_natOpResult hx.facts hc (by simpa using hcond.2)
                   (nat_of_rawNatLit hw₁ hr₁) h
 
 theorem iotaRec_rel (mode : CheckMode) {e : Expr} (he : Res env₁ e) :

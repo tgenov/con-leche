@@ -369,7 +369,7 @@ literals are not yet expandable: every other push leaves them as they are (`push
 the string-support constants are in, a push tests one `Bool`. -/
 def push (fe : FEnv) (ci : ConstantInfo) : FEnv :=
   let idx := fe.idx.insert ci.name ci
-  ⟨⟨ci :: fe.env.consts, fe.env.tables⟩, idx, fe.base, fe.ovl, fe.tbls,
+  ⟨⟨ci :: fe.env.consts, fe.env.tables, fe.env.natUncert⟩, idx, fe.base, fe.ovl, fe.tbls,
     if !fe.strLit && litName ci.name then natLitStoredBy (findIn idx fe.base fe.ovl) else fe.natLit,
     if !fe.strLit && litName ci.name then strLitStoredBy (findIn idx fe.base fe.ovl) else fe.strLit,
     by
@@ -388,7 +388,13 @@ extended, the constant index untouched (`pushTable_mkFEnv`:
 `FEnv.pushTable (mkFEnv env) t = mkFEnv ⟨env.consts, t :: env.tables⟩`,
 definitionally). -/
 def pushTable (fe : FEnv) (t : ProjTable) : FEnv :=
-  ⟨⟨fe.env.consts, t :: fe.env.tables⟩, fe.idx, fe.base, fe.ovl, fe.tbls.insert t.structName t,
+  ⟨⟨fe.env.consts, t :: fe.env.tables, fe.env.natUncert⟩, fe.idx, fe.base, fe.ovl, fe.tbls.insert t.structName t,
+    fe.natLit, fe.strLit, fe.natLit_eq, fe.strLit_eq⟩
+
+/-- Record a `natOpNames` definition whose certification failed (`natUncert`),
+leaving all constant/table indices and literal flags unchanged. -/
+def markNatUncert (fe : FEnv) (c : Name) : FEnv :=
+  ⟨fe.env.markNatUncert c, fe.idx, fe.base, fe.ovl, fe.tbls,
     fe.natLit, fe.strLit, fe.natLit_eq, fe.strLit_eq⟩
 
 /-- Install a list of tables, head first (as `FEnv.pushAll` pushes
@@ -414,7 +420,7 @@ def pushDelta (L : List ConstantInfo) (Q : List ProjTable) (fe : FEnv) : FEnv :=
 (`find?_overlay`, for an `fe` without an overlay), with the index SHARED, not mutated -- two live
 environments, one bucket array.  Read-only: nothing pushes onto it. -/
 def overlay (fe : FEnv) (new : List ConstantInfo) : FEnv :=
-  ofParts ⟨new ++ fe.env.consts, fe.env.tables⟩ fe.idx fe.base (new ++ fe.ovl) fe.tbls
+  ofParts ⟨new ++ fe.env.consts, fe.env.tables, fe.env.natUncert⟩ fe.idx fe.base (new ++ fe.ovl) fe.tbls
 
 /-- The table map's lookup, ungated: a miss in the map falls through to
 the base layer (empty but in a view of a stream's index). -/
@@ -488,7 +494,7 @@ def natLitSupportedF (fe : FEnv) : Bool :=
 /-- `natOpGuard` through the index. -/
 def natOpGuardF (fe : FEnv) (c : Name) : Bool :=
   natLitSupportedF fe &&
-  (natOpDeps c).all (fun n => (fe.find? n).isSome) &&
+  (natOpDeps c).all (fun n => (fe.find? n).isSome && !fe.env.isNatUncert n) &&
   (if c = natBeqName || c = natBleName || natDivModNames.contains c then
     (match fe.find? boolTrueName with
       | some ci => ci.toConstantVal.levelParams.isEmpty &&

@@ -507,8 +507,8 @@ def reduceNatI (eager : Bool) (lv : Nat) (depth : Nat) (e : Expr) :
         match us with
         | _ :: _ => pure none
         | [] => do
-          -- the operation found once (`NatBinOp.ofName?`)
-          match NatBinOp.ofName? c with
+          -- the operation found once (`NatBinOp.ofName?`), skipped if uncertified
+          match if fe.env.isNatUncert c then none else NatBinOp.ofName? c with
           | some op => do
             -- first argument first; the second only behind a literal
             -- (official `reduce_bin_nat_op`; the spec's D15 note)

@@ -55,8 +55,8 @@ open ConLeche ConLeche.Semantics
 
 /-- A name an environment with `X` pushed does not hold is none of `X`'s and not in the
 environment below. -/
-theorem find?_none_append {X : List ConstantInfo} {e : Env} {t : List ProjTable} {n : Name}
-    (h : (⟨X ++ e.consts, t⟩ : Env).find? n = none) :
+theorem find?_none_append {X : List ConstantInfo} {e : Env} {t : List ProjTable} {u : List Name}
+    {n : Name} (h : (⟨X ++ e.consts, t, u⟩ : Env).find? n = none) :
     n ∉ X.map (·.name) ∧ e.find? n = none := by
   unfold Env.find? at h ⊢
   rw [List.find?_append] at h
@@ -70,8 +70,8 @@ theorem find?_none_append {X : List ConstantInfo} {e : Env} {t : List ProjTable}
     simp at this
 
 /-- `find?_none_append` at a list pushed oldest first (`Env.pushDelta`'s order). -/
-theorem find?_none_append_rev {X : List ConstantInfo} {e : Env} {t : List ProjTable} {n : Name}
-    (h : (⟨X.reverse ++ e.consts, t⟩ : Env).find? n = none) :
+theorem find?_none_append_rev {X : List ConstantInfo} {e : Env} {t : List ProjTable}
+    {u : List Name} {n : Name} (h : (⟨X.reverse ++ e.consts, t, u⟩ : Env).find? n = none) :
     n ∉ X.map (·.name) ∧ e.find? n = none := by
   obtain ⟨h₁, h₂⟩ := find?_none_append h
   refine ⟨fun hm => h₁ ?_, h₂⟩
@@ -324,27 +324,30 @@ variable {pins : List NatOpPinSet}
 /-- The run record, both halves at once. -/
 theorem checkDecl_pushes_fresh {env env' : Env} {d : Declaration}
     (h : checkDecl .verified (pureOps .verified) pins env d = .ok env') :
-    env' = env.pushDelta (declConstants d) (declTables d) ∧
+    (env'.consts = (env.pushDelta (declConstants d) (declTables d)).consts ∧
+     env'.tables = (env.pushDelta (declConstants d) (declTables d)).tables) ∧
       FreshNames env ((declConstants d).map (·.name)) := by
   obtain ⟨-, hrun, -⟩ := checkDeclRun_ofEnvFactsK h
   cases d with
   | defnDecl cv value hint =>
-    obtain ⟨type', value', hcv, hvf, rfl, -, -⟩ := hrun
+    obtain ⟨type', value', hcv, hvf, hnatB, -, -⟩ := hrun
     obtain ⟨rfl, hfr⟩ := constantValRun_type hcv
     obtain rfl : value' = value := hvf.2.2.1
-    exact ⟨rfl, freshNames_one hfr⟩
+    rcases hnatB with ⟨rfl, -⟩ | ⟨-, rfl⟩
+    · exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
+    · exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
   | thmDecl cv value =>
     obtain ⟨-, type', value', hcv, -, -, rfl⟩ := hrun
     obtain ⟨rfl, hfr⟩ := constantValRun_type hcv
-    exact ⟨rfl, freshNames_one hfr⟩
+    exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
   | opaqueDecl cv value =>
     obtain ⟨-, type', value', hcv, -, rfl, -⟩ := hrun
     obtain ⟨rfl, hfr⟩ := constantValRun_type hcv
-    exact ⟨rfl, freshNames_one hfr⟩
+    exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
   | axiomDecl cv =>
     rcases hrun with ⟨hq, -, -, -, hfr, rfl⟩ | ⟨hqs, type', -, hcv, hdisj⟩
     · simp only [declConstants, declTables, ite_eq_left hq]
-      exact ⟨rfl, freshNames_one (Option.isNone_iff_eq_none.mp hfr)⟩
+      exact ⟨⟨rfl, rfl⟩, freshNames_one (Option.isNone_iff_eq_none.mp hfr)⟩
     · obtain ⟨rfl, hfr⟩ := constantValRun_type hcv
       dsimp only at hdisj
       simp only [declConstants, declTables, ite_eq_right hqs]
@@ -355,18 +358,18 @@ theorem checkDecl_pushes_fresh {env env' : Env} {d : Declaration}
           rw [stdAxiomOk_sorry he] at this
           exact nomatch this
         rw [ite_eq_right hs]
-        exact ⟨rfl, freshNames_one hfr⟩
+        exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
       · have hs : cv.name ≠ sorryAxName := by rw [hn]; decide
         rw [ite_eq_right hs]
-        exact ⟨rfl, freshNames_one hfr⟩
+        exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
       · have hs : cv.name ≠ sorryAxName := by rcases hn with hn | hn <;> rw [hn] <;> decide
         rw [ite_eq_right hs]
-        exact ⟨rfl, freshNames_one hfr⟩
+        exact ⟨⟨rfl, rfl⟩, freshNames_one hfr⟩
       · rw [ite_eq_left hs]
-        exact ⟨rfl, List.nodup_nil, fun _ h => nomatch h⟩
+        exact ⟨⟨rfl, rfl⟩, List.nodup_nil, fun _ h => nomatch h⟩
   | quotDecl k cv =>
     obtain ⟨-, -, -, hfr, rfl⟩ := hrun
-    exact ⟨rfl, freshNames_one (Option.isNone_iff_eq_none.mp hfr)⟩
+    exact ⟨⟨rfl, rfl⟩, freshNames_one (Option.isNone_iff_eq_none.mp hfr)⟩
   | indDecl block nP =>
     simp only [DeclKindRun, DeclIndRunDispatchK] at hrun
     obtain ⟨hK, -⟩ := ConLeche.checkDecl_inv h
@@ -385,15 +388,18 @@ theorem checkDecl_pushes_fresh {env env' : Env} {d : Declaration}
           | error e => rw [hr] at hK2; exact nomatch hK2
           | ok u => rw [hr] at hK2; exact Except.ok.inj hK2
         subst he
-        exact ⟨checkBlock_pushes hK1, blockRun_fresh (readBlock_declared hbp) hrun⟩
+        have hp := checkBlock_pushes hK1
+        exact ⟨⟨congrArg Env.consts hp, congrArg Env.tables hp⟩,
+          blockRun_fresh (readBlock_declared hbp) hrun⟩
       · rw [ite_eq_right hok] at hK
         exact nomatch hK
 
-/-- **An accepted pure step pushes what its record installs**: the result environment is
-`streamEnv`'s step, a function of the record. -/
+/-- **An accepted pure step pushes what its record installs**: the result environment's
+constants and tables are `streamEnv`'s step, a function of the record. -/
 theorem checkDecl_pushes {env env' : Env} {d : Declaration}
     (h : checkDecl .verified (pureOps .verified) pins env d = .ok env') :
-    env' = env.pushDelta (declConstants d) (declTables d) :=
+    env'.consts = (env.pushDelta (declConstants d) (declTables d)).consts ∧
+    env'.tables = (env.pushDelta (declConstants d) (declTables d)).tables :=
   (checkDecl_pushes_fresh h).1
 
 /-- **What an accepted pure step pushes is fresh**: its names pairwise distinct and none of them
@@ -538,24 +544,45 @@ theorem _root_.ConLeche.PureRun.append {ds ds' : List Declaration} {E E₁ E₂ 
   | nil => exact h'
   | cons hs _ ih => exact .cons hs (ih h')
 
-/-- **A run's end is what its records install over its start.** -/
+private theorem streamEnv_congr {ds : List Declaration} {E₁ E₂ : Env}
+    (hc : E₁.consts = E₂.consts) (ht : E₁.tables = E₂.tables) :
+    (streamEnv ds E₁).consts = (streamEnv ds E₂).consts ∧
+    (streamEnv ds E₁).tables = (streamEnv ds E₂).tables := by
+  induction ds generalizing E₁ E₂ with
+  | nil => exact ⟨hc, ht⟩
+  | cons d ds ih =>
+    exact ih (by simp [Env.pushDelta, hc]) (by simp [Env.pushDelta, ht])
+
+/-- **A run's end is what its records install over its start** (constants and tables). -/
 theorem _root_.ConLeche.PureRun.env {ds : List Declaration} {E E' : Env} (h : PureRun pins ds E E') :
-    E' = streamEnv ds E := by
+    E'.consts = (streamEnv ds E).consts ∧ E'.tables = (streamEnv ds E).tables := by
   induction h with
-  | nil => rfl
-  | cons hs _ ih =>
-    rw [ih, checkDecl_pushes hs]
-    rfl
+  | nil => exact ⟨rfl, rfl⟩
+  | @cons d ds E E₁ E' hs _ ih =>
+    have hp := checkDecl_pushes hs
+    have hc := streamEnv_congr (ds := ds) hp.1 hp.2
+    exact ⟨ih.1.trans hc.1, ih.2.trans hc.2⟩
 
 /-- **A run is a fresh chain.** -/
 theorem _root_.ConLeche.PureRun.chain {ds : List Declaration} {E₀ E E' : Env} (h : PureRun pins ds E E')
     (hp : PushChain E₀ (mkFEnv E)) : PushChain E₀ (mkFEnv E') := by
   induction h with
   | nil => exact hp
-  | cons hs _ ih =>
+  | @cons d ds E E₁ E' hs _ ih =>
     obtain ⟨hnd, hfr⟩ := checkDecl_fresh hs
-    rw [checkDecl_pushes hs] at ih
-    exact ih (pushChain_step hp hnd hfr)
+    have hpu := checkDecl_pushes hs
+    have hstep := pushChain_step hp hnd hfr
+    have h1 : PushChain E₀ (mkFEnv E₁) := by
+      refine ⟨rfl, ?_, ?_, ?_⟩
+      · obtain ⟨new, hnc, hnd', hfr'⟩ := hstep.2.1
+        exact ⟨new, hpu.1.trans hnc, hnd', hfr'⟩
+      · intro hnd0
+        have hnd1 := hstep.2.2.1 hnd0
+        show (E₁.consts.map (·.name)).Nodup
+        rw [hpu.1]; exact hnd1
+      · obtain ⟨newQ, hnq, hfrq⟩ := hstep.2.2.2
+        exact ⟨newQ, hpu.2.trans hnq, hfrq⟩
+    exact ih h1
 
 /-- **A run keeps the environment well formed.** -/
 theorem _root_.ConLeche.PureRun.envWF {ds : List Declaration} {E E' : Env} (h : PureRun pins ds E E')

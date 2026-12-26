@@ -81,7 +81,8 @@ theorem ownEnv_nodup {sp : Roots} {fs : FS} {M : Name} {jobs : Nat}
   obtain ⟨E, hq⟩ := hr
   have hc := hq.chain (PushChain.refl _)
   have he := hq.env
-  rw [ownEnvOf, ← he]
+  unfold NodupNames ownEnvOf
+  rw [← he.1]
   refine hc.2.2.1 ?_
   have := (worker_ctx hw).2.2.2.2
   simpa [NodupNames, ConstantInfo.name] using this
@@ -380,9 +381,12 @@ theorem own_type_stored {sp : Roots} {fs : FS} {M : Name}
     (hd : d ∈ ownDeclsOf sp fs M w) {cv : ConstantVal} (hcv : StmtRecord d cv) :
     ∀ n ∈ cv.type.readNames, ((ownEnvOf sp fs M w).find? n).isSome = true := by
   obtain ⟨E, hq⟩ := hrun
-  have := hq.stmt_stored d hd cv hcv
-  rw [hq.env] at this
-  exact this
+  have hst := hq.stmt_stored d hd cv hcv
+  intro n hn
+  have h1 := hst n hn
+  unfold Env.find? at h1 ⊢
+  unfold ownEnvOf
+  rwa [hq.env.1] at h1
 
 /-- **What an own record reads is stored in the context**, where the reach's roots keep it: no
 own name, and loaded or no name of a pinned own constant's fast path (`ownRoots`' filter). -/

@@ -368,7 +368,7 @@ theorem declOpaqueRun_of {env env₂ : Env}
   · by_cases hro : reduceOpNames.contains cv.name = true
     · rw [ite_eq_left hro] at h
       cases hrpin : checkReducePin (m := CheckM) (pureOps .verified) env
-          ⟨.axiomInfo { cv with type := cv.type } :: env.consts, env.tables⟩ cv.name
+          ⟨.axiomInfo { cv with type := cv.type } :: env.consts, env.tables, env.natUncert⟩ cv.name
           value with
       | error e => rw [hrpin] at h; exact nomatch h
       | ok u =>
@@ -381,7 +381,7 @@ theorem declOpaqueRun_of {env env₂ : Env}
   · intro hro
     rw [ite_eq_left hro] at h
     cases hrpin : checkReducePin (m := CheckM) (pureOps .verified) env
-        ⟨.axiomInfo { cv with type := cv.type } :: env.consts, env.tables⟩ cv.name
+        ⟨.axiomInfo { cv with type := cv.type } :: env.consts, env.tables, env.natUncert⟩ cv.name
         value with
     | error e => rw [hrpin] at h; exact nomatch h
     | ok u =>
@@ -436,40 +436,65 @@ theorem declDefnRun_of {env env₂ : Env}
   simp only [Bool.false_eq_true, ↓reduceIte] at h
   -- the environment the two pin blocks run against, and its own lookup
   have hfind2 : (⟨ConstantInfo.defnInfo { cv with type := cv.type } value
-        hint :: env.consts, env.tables⟩ : Env).find? cv.name
+        hint :: env.consts, env.tables, env.natUncert⟩ : Env).find? cv.name
       = some (.defnInfo { cv with type := cv.type } value hint) := by
     rw [Env.find?_cons]; exact ite_eq_left rfl
   -- **the dispatch, once**: the stored environment and the two packs
-  have key : env₂ = ⟨ConstantInfo.defnInfo { cv with type := cv.type }
-        value hint :: env.consts, env.tables⟩ ∧
-      (natOpNames.contains cv.name = true →
-        natOpGuard ⟨ConstantInfo.defnInfo { cv with type := cv.type }
-            value hint :: env.consts, env.tables⟩ cv.name = true ∧
-        natOpStoredOk
-          ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint ::
-            env.consts, env.tables⟩ cv.name = true ∧
-        certifyEqs ((pureOps .verified).isDefEq env) 2
-          ((natOpEquations 0 cv.name).map fun eq =>
-            (Expr.substConst0 cv.name value eq.1,
-             Expr.substConst0 cv.name value eq.2)) = .ok true) ∧
+  let base : Env := ⟨ConstantInfo.defnInfo { cv with type := cv.type }
+    value hint :: env.consts, env.tables, env.natUncert⟩
+  have key :
+      ((env₂ = base ∧
+        (natOpNames.contains cv.name = true →
+          natOpGuard base cv.name = true ∧
+          natOpStoredOk base cv.name = true ∧
+          certifyEqs ((pureOps .verified).isDefEq env) 2
+            ((natOpEquations 0 cv.name).map fun eq =>
+              (Expr.substConst0 cv.name value eq.1,
+               Expr.substConst0 cv.name value eq.2)) = .ok true)) ∨
+       (natOpNames.contains cv.name = true ∧ env₂ = base.markNatUncert cv.name)) ∧
       (byteOpNames.contains cv.name = true →
-        checkByteOp (m := CheckM) (pureOps .verified) env
-          ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint ::
-            env.consts, env.tables⟩ cv.name = .ok ()) ∧
+        checkByteOp (m := CheckM) (pureOps .verified) env env₂ cv.name = .ok ()) ∧
       (natDivModNames.contains cv.name = true →
-        checkDivModPin (m := CheckM) (pureOps .verified) pins env
-          ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint ::
-            env.consts, env.tables⟩ cv.name = .ok ()) ∧
-      checkOfListGate (m := CheckM) (pureOps .verified) pins env
-        ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint ::
-          env.consts, env.tables⟩ cv.name = .ok () := by
+        checkDivModPin (m := CheckM) (pureOps .verified) pins env env₂ cv.name = .ok ()) ∧
+      checkOfListGate (m := CheckM) (pureOps .verified) pins env env₂ cv.name = .ok () := by
     by_cases hno : natOpNames.contains cv.name = true
     · rw [ite_eq_left hno] at h
-      by_cases hg : (natOpGuard ⟨ConstantInfo.defnInfo
-            { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name
-          && natOpStoredOk
-            ⟨ConstantInfo.defnInfo { cv with type := cv.type } value
-              hint :: env.consts, env.tables⟩ cv.name) = true
+      have hbo : byteOpNames.contains cv.name = false := by
+        cases hb : byteOpNames.contains cv.name
+        · rfl
+        · rw [(natOp_false_of_byteOp hb).1] at hno; exact nomatch hno
+      have hdn : natDivModNames.contains cv.name = false := by
+        have hmem : cv.name ∈ natOpNames := List.contains_iff_mem.mp hno
+        have hnd : ∀ n ∈ natOpNames, natDivModNames.contains n = false := by decide
+        exact hnd cv.name hmem
+      have hof : ofListGateNames.contains cv.name = false := by
+        have hmem : cv.name ∈ natOpNames := List.contains_iff_mem.mp hno
+        have hno' : ∀ n ∈ natOpNames, ofListGateNames.contains n = false := by decide
+        exact hno' cv.name hmem
+      have hfinish : ∀ (env' : Env),
+          (do
+            if byteOpNames.contains cv.name = true then
+              checkByteOp (m := CheckM) (pureOps .verified) env env' cv.name
+            if natDivModNames.contains cv.name = true then
+              checkDivModPin (m := CheckM) (pureOps .verified) pins env env' cv.name
+            checkOfListGate (m := CheckM) (pureOps .verified) pins env env' cv.name
+            pure env') = .ok env₂ →
+          env₂ = env' ∧
+          (byteOpNames.contains cv.name = true →
+            checkByteOp (m := CheckM) (pureOps .verified) env env₂ cv.name = .ok ()) ∧
+          (natDivModNames.contains cv.name = true →
+            checkDivModPin (m := CheckM) (pureOps .verified) pins env env₂ cv.name = .ok ()) ∧
+          checkOfListGate (m := CheckM) (pureOps .verified) pins env env₂ cv.name = .ok () := by
+        intro env' h'
+        rw [ite_eq_right (by rw [hbo]; decide)] at h'
+        rw [ite_eq_right (by rw [hdn]; decide)] at h'
+        simp only [checkOfListGate, hof, Bool.false_eq_true, ↓reduceIte,
+          Bind.bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h'
+        subst h'
+        exact ⟨rfl, (fun hc => by rw [hbo] at hc; exact nomatch hc),
+          (fun hc => by rw [hdn] at hc; exact nomatch hc),
+          by unfold checkOfListGate; rw [ite_eq_right (by rw [hof]; decide)]; rfl⟩
+      by_cases hg : (natOpGuard base cv.name && natOpStoredOk base cv.name) = true
       · rw [ite_eq_left hg] at h
         rw [hfind2] at h
         dsimp only at h
@@ -482,112 +507,75 @@ theorem declDefnRun_of {env env₂ : Env}
         rw [hcert] at h
         cases v with
         | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte, throw, throwThe,
-            MonadExceptOf.throw] at h
-          exact nomatch h
+          simp only [Bool.false_eq_true, ↓reduceIte] at h
+          obtain ⟨heq, h1, h2, h3⟩ := hfinish (base.markNatUncert cv.name) h
+          exact ⟨Or.inr ⟨hno, heq⟩, h1, h2, h3⟩
         | true =>
-        simp only [↓reduceIte] at h
-        obtain ⟨hg1, hg2⟩ := Bool.and_eq_true _ _ |>.mp hg
-        have hbo : byteOpNames.contains cv.name = false := by
-          cases hb : byteOpNames.contains cv.name
-          · rfl
-          · rw [(natOp_false_of_byteOp hb).1] at hno; exact nomatch hno
-        rw [ite_eq_right (by rw [hbo]; decide)] at h
-        by_cases hdn : natDivModNames.contains cv.name = true
-        · rw [ite_eq_left hdn] at h
-          cases hpin : checkDivModPin (m := CheckM) (pureOps .verified) pins env
-              ⟨ConstantInfo.defnInfo { cv with type := cv.type } value
-                hint :: env.consts, env.tables⟩ cv.name with
-          | error e => rw [hpin] at h; exact nomatch h
-          | ok u =>
-            rw [hpin] at h
-            cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env
-                ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name with
-            | error e => rw [hol] at h; exact nomatch h
-            | ok w =>
-              rw [hol] at h
-              simp only [Except.ok.injEq] at h
-              subst h
-              cases w
-              exact ⟨rfl, fun _ => ⟨hg1, hg2, rfl⟩,
-                fun hc => (by rw [hbo] at hc; exact nomatch hc), fun _ => rfl, rfl⟩
-        · rw [ite_eq_right hdn] at h
-          cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env
-              ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name with
-          | error e => rw [hol] at h; exact nomatch h
-          | ok w =>
-            rw [hol] at h
-            simp only [Except.ok.injEq] at h
-            subst h
-            cases w
-            exact ⟨rfl, fun _ => ⟨hg1, hg2, rfl⟩,
-              fun hc => (by rw [hbo] at hc; exact nomatch hc), fun hc => absurd hc hdn, rfl⟩
+          simp only [↓reduceIte] at h
+          obtain ⟨hg1, hg2⟩ := Bool.and_eq_true _ _ |>.mp hg
+          obtain ⟨heq, h1, h2, h3⟩ := hfinish base h
+          exact ⟨Or.inl ⟨heq, fun _ => ⟨hg1, hg2, rfl⟩⟩, h1, h2, h3⟩
       · rw [ite_eq_right hg] at h
-        simp only [throw, throwThe, MonadExceptOf.throw] at h
-        exact nomatch h
+        obtain ⟨heq, h1, h2, h3⟩ := hfinish (base.markNatUncert cv.name) h
+        exact ⟨Or.inr ⟨hno, heq⟩, h1, h2, h3⟩
     · rw [ite_eq_right hno] at h
       by_cases hbo : byteOpNames.contains cv.name = true
       · have hdn := (natOp_false_of_byteOp hbo).2
         rw [ite_eq_left hbo] at h
-        cases hb : checkByteOp (m := CheckM) (pureOps .verified) env
-            ⟨ConstantInfo.defnInfo { cv with type := cv.type } value
-              hint :: env.consts, env.tables⟩ cv.name with
+        cases hb : checkByteOp (m := CheckM) (pureOps .verified) env base cv.name with
         | error e => rw [hb] at h; exact nomatch h
         | ok u =>
           rw [hb] at h
           rw [ite_eq_right (by rw [hdn]; decide)] at h
-          cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env
-              ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name with
+          cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env base cv.name with
           | error e => rw [hol] at h; exact nomatch h
           | ok w =>
             rw [hol] at h
             simp only [Except.ok.injEq] at h
             subst h
             cases w
-            exact ⟨rfl, fun hc => absurd hc hno, fun _ => by cases u; first | rfl | exact hb,
-              fun hc => (by rw [hdn] at hc; exact nomatch hc), rfl⟩
+            exact ⟨Or.inl ⟨rfl, fun hc => absurd hc hno⟩, fun _ => by cases u; first | rfl | exact hb,
+              fun hc => (by rw [hdn] at hc; exact nomatch hc), hol⟩
       rw [ite_eq_right hbo] at h
       by_cases hdn : natDivModNames.contains cv.name = true
       · rw [ite_eq_left hdn] at h
-        cases hpin : checkDivModPin (m := CheckM) (pureOps .verified) pins env
-            ⟨ConstantInfo.defnInfo { cv with type := cv.type } value
-              hint :: env.consts, env.tables⟩ cv.name with
+        cases hpin : checkDivModPin (m := CheckM) (pureOps .verified) pins env base cv.name with
         | error e => rw [hpin] at h; exact nomatch h
         | ok u =>
           rw [hpin] at h
-          cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env
-              ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name with
+          cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env base cv.name with
           | error e => rw [hol] at h; exact nomatch h
           | ok w =>
             rw [hol] at h
             simp only [Except.ok.injEq] at h
             subst h
             cases w
-            exact ⟨rfl, fun hc => absurd hc hno, fun hc => absurd hc hbo, fun _ => rfl, rfl⟩
+            exact ⟨Or.inl ⟨rfl, fun hc => absurd hc hno⟩, fun hc => absurd hc hbo,
+              fun _ => by cases u; exact hpin, hol⟩
       · rw [ite_eq_right hdn] at h
-        cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env
-            ⟨ConstantInfo.defnInfo { cv with type := cv.type } value hint :: env.consts, env.tables⟩ cv.name with
+        cases hol : checkOfListGate (m := CheckM) (pureOps .verified) pins env base cv.name with
         | error e => rw [hol] at h; exact nomatch h
         | ok w =>
           rw [hol] at h
           simp only [Except.ok.injEq] at h
           subst h
           cases w
-          exact ⟨rfl, fun hc => absurd hc hno, fun hc => absurd hc hbo, fun hc => absurd hc hdn,
-            rfl⟩
-  obtain ⟨rfl, hnatK, hbyK, hdmK, hofK⟩ := key
+          exact ⟨Or.inl ⟨rfl, fun hc => absurd hc hno⟩, fun hc => absurd hc hbo,
+            fun hc => absurd hc hdn, hol⟩
+  obtain ⟨hnatK, hbyK, hdmK, hofK⟩ := key
+  have hfind_env2 : env₂.find? cv.name = some (.defnInfo { cv with type := cv.type } value hint) := by
+    rcases hnatK with ⟨rfl, _⟩ | ⟨_, rfl⟩
+    · exact hfind2
+    · exact hfind2
   exact ⟨cv.type, value, hcv,
     valueFrontRun_of hlbv hivf' rfl hvp hvr hvt hde,
-    rfl,
-    fun hc => ⟨(hnatK hc).1, (hnatK hc).2.1,
-      eqsRun_of_certs _ (hnatK hc).2.2⟩,
-    fun hc => byteOpRun_of (by rw [Env.find?_cons]; exact ite_eq_left rfl) (hbyK hc),
-    fun hc => divModPinRun_of
-      (by rw [Env.find?_cons]; exact ite_eq_left rfl) (hdmK hc),
-    fun hc => (ofListRun_of (by rw [Env.find?_cons]; exact ite_eq_left rfl) hofK
-        (by rw [hc]; decide)).stringOfList hc,
-    fun hc => (ofListRun_of (by rw [Env.find?_cons]; exact ite_eq_left rfl) hofK
-        (by rw [hc]; decide)).charOfNat hc⟩
+    hnatK.imp (fun ⟨heq, hn⟩ => ⟨heq, fun hc => by
+      subst heq
+      exact ⟨(hn hc).1, (hn hc).2.1, eqsRun_of_certs _ (hn hc).2.2⟩⟩) id,
+    fun hc => byteOpRun_of hfind_env2 (hbyK hc),
+    fun hc => divModPinRun_of hfind_env2 (hdmK hc),
+    fun hc => (ofListRun_of hfind_env2 hofK (by rw [hc]; decide)).stringOfList hc,
+    fun hc => (ofListRun_of hfind_env2 hofK (by rw [hc]; decide)).charOfNat hc⟩
 
 /-! ## The UTF-8 certificates (task #657) -/
 

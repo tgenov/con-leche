@@ -249,6 +249,7 @@ inductive ConstsRen : List ConstantInfo → List ConstantInfo → Prop where
 structure RenEnv (env env' : Env) : Prop where
   consts : ConstsRen env.consts env'.consts
   tables : env'.tables = env.tables
+  natUncert : env'.natUncert = env.natUncert
 
 /-- A copy's name is its pin's. -/
 theorem atLps_name (ci : ConstantInfo) (ps : List Name) : (ci.atLps ps).name = ci.name := by

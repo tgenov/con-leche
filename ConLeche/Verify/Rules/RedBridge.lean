@@ -75,8 +75,10 @@ theorem reduceNat_bridge (hw : WhnfBridge env r.whnf)
     simp only [reduceNat, Bind.bind, Except.bind] at h
     split at h
     · next hnames =>
+      have hunc : env.isNatUncert c = false := by
+        simpa using hnames.2
       have hmem : c ∈ natBinOpNames := by
-        rcases hnames with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+        rcases hnames.1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
           rfl | rfl | rfl | rfl | rfl | rfl <;> decide
       cases hwa : r.whnf d a with
       | error err => rw [hwa] at h; exact nomatch h
@@ -104,7 +106,7 @@ theorem reduceNat_bridge (hw : WhnfBridge env r.whnf)
           rw [hres] at h
           simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h
           subst h
-          exact .natOp hmem (hw hwa) hra (hw hwb) hrb hres
+          exact .natOp hmem hunc (hw hwa) hra (hw hwb) hrb hres
     · split at h
       · next hc =>
         subst hc

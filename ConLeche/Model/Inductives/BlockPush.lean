@@ -45,11 +45,11 @@ omit [SetTheory V] in
 /-- **The discipline across pushed tables**, each with its head data. -/
 theorem ProjOkT.pushList {E : Env} (h : ConLeche.ProjOkT E) :
     ∀ (L : List ProjTable), (∀ t ∈ L, ConLeche.TableHead E t) →
-      ConLeche.ProjOkT ⟨E.consts, L ++ E.tables⟩
+      ConLeche.ProjOkT ⟨E.consts, L ++ E.tables, E.natUncert⟩
   | [], _ => by cases E; exact h
   | t :: L, hL => by
     have ih := ProjOkT.pushList h L fun t ht => hL t (List.mem_cons_of_mem _ ht)
-    exact ConLeche.Verify.ProjOkT.pushTable (env := ⟨E.consts, L ++ E.tables⟩) ih
+    exact ConLeche.Verify.ProjOkT.pushTable (env := ⟨E.consts, L ++ E.tables, E.natUncert⟩) ih
       (ConLeche.TableHead.mono (fun _ _ _ hf => hf) (hL t List.mem_cons_self))
 
 /-- **The model at a table push**: every law that reads no table is the model's, the

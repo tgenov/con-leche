@@ -599,7 +599,13 @@ theorem strFrame_of (m : EnvModel V env) (hg : ConLeche.strCertEnvGuard env = tr
     StrFrame m.M := by
   unfold ConLeche.strCertEnvGuard at hg
   simp only [Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at hg
-  obtain ⟨⟨⟨hsup, hAdd, hDiv, hMod, hBle, hEq, -, -⟩, -⟩, hIV⟩ := hg
+  obtain ⟨⟨⟨hsup, ⟨hAdd, hAddU⟩, ⟨hDiv, -⟩, ⟨hMod, -⟩, ⟨hBle, hBleU⟩, ⟨hEq, -⟩, -, -⟩, -⟩, hIV⟩ := hg
+  have notUnc : ∀ {n : Name}, !env.isNatUncert n = true → n ∉ env.natUncert := fun {n} h hm => by
+    have h1 : env.natUncert.contains n = false := by
+      simpa [ConLeche.Env.isNatUncert] using h
+    rw [List.contains_iff_mem.mpr hm] at h1; exact nomatch h1
+  have hAddN := notUnc hAddU
+  have hBleN := notUnc hBleU
   have hct : ∀ n ci, env.find? n = some ci → ConstTy m.M ci := fun _ _ hf => m.constTyS hf
   obtain ⟨ciA, hfA⟩ := Option.isSome_iff_exists.mp hAdd
   obtain ⟨ciD, hfD⟩ := Option.isSome_iff_exists.mp hDiv
@@ -607,12 +613,14 @@ theorem strFrame_of (m : EnvModel V env) (hg : ConLeche.strCertEnvGuard env = tr
   obtain ⟨ciB, hfB⟩ := Option.isSome_iff_exists.mp hBle
   -- an operation's value, in its pinned type
   have head : ∀ {c : Name} {ci : ConstantInfo},
-      (c ∈ ConLeche.natOpNames ∨ c ∈ ConLeche.natDivModNames) → env.find? c = some ci →
+      (c ∈ ConLeche.natOpNames ∨ c ∈ ConLeche.natDivModNames) →
+      (c ∈ ConLeche.natOpNames → c ∉ env.natUncert) →
+      env.find? c = some ci →
       ConLeche.natOpTyPinned env c ci.toConstantVal.type = true ∧
         ∀ ty : Expr, ci.toConstantVal.type = ty →
           m.M c [] ∈ˢ eval m.M (ConLeche.Level.assign [] []) σ₀ ρ₀ ty := by
-    intro c ci hc hf
-    obtain ⟨-, hpins⟩ := natOpGuardS m hc hf
+    intro c ci hc hunc hf
+    obtain ⟨-, hpins⟩ := natOpGuardS m hc hunc hf
     obtain ⟨_, hfc, hlpc⟩ := ConLeche.natOpDepsOk_inv hpins c (ConLeche.mem_natOpDeps_self hc)
     rw [hf] at hfc
     obtain rfl := Option.some.inj hfc
@@ -622,16 +630,17 @@ theorem strFrame_of (m : EnvModel V env) (hg : ConLeche.strCertEnvGuard env = tr
     exact hmem
   have natHead : ∀ {c : Name} {ci : ConstantInfo},
       (c ∈ ConLeche.natOpNames ∨ c ∈ ConLeche.natDivModNames) →
+      (c ∈ ConLeche.natOpNames → c ∉ env.natUncert) →
       ¬(c = ConLeche.natBeqName ∨ c = ConLeche.natBleName) → c ≠ ConLeche.natPredName →
       env.find? c = some ci →
       m.M c [] ∈ˢ piV (natN m.M) fun _ => piV (natN m.M) fun _ => natN m.M := by
-    intro c ci hc hnb hnp hf
-    obtain ⟨hpin, hmem⟩ := head hc hf
+    intro c ci hc hunc hnb hnp hf
+    obtain ⟨hpin, hmem⟩ := head hc hunc hf
     obtain ⟨cod, hty, -, hn⟩ := natOpTyPinned_shape_bin hnp hpin
     have h := hmem _ hty
     rw [hn hnb] at h
     simpa using h
-  obtain ⟨hpinB, hmemB⟩ := head (Or.inl (by decide)) hfB
+  obtain ⟨hpinB, hmemB⟩ := head (Or.inl (by decide)) (fun _ => hBleN) hfB
   obtain ⟨codB, htyB, hcodB⟩ := ConLeche.Semantics.natOpTyPinned_binaryE (by decide) hpinB
   obtain ⟨rfl, ciBo, hfBo, hlpBo, htyBo⟩ := ConLeche.Semantics.natOpCod_ble hcodB
   obtain ⟨ciE, hfE, hlE⟩ := m.laws.basis_pinned.eqStored hEq
@@ -651,18 +660,18 @@ theorem strFrame_of (m : EnvModel V env) (hg : ConLeche.strCertEnvGuard env = tr
       validHead := hIVm
       binHead := by
         rintro c (rfl | rfl | rfl)
-        · exact natHead (Or.inl (by decide)) (by decide) (by decide) hfA
-        · exact natHead (Or.inr (by decide)) (by decide) (by decide) hfD
-        · exact natHead (Or.inr (by decide)) (by decide) (by decide) hfM
+        · exact natHead (Or.inl (by decide)) (fun _ => hAddN) (by decide) (by decide) hfA
+        · exact natHead (Or.inr (by decide)) (fun h => absurd h (by decide)) (by decide) (by decide) hfD
+        · exact natHead (Or.inr (by decide)) (fun h => absurd h (by decide)) (by decide) (by decide) hfM
       bleHead := by simpa [htyB] using hmemB _ rfl
       boolU := by
         have h := (m.const_ty _ ciBo hfBo [] (by rw [hlpBo]; rfl)).2
         rw [htyBo] at h
         simpa [Level.eval] using h
-      add := natOpS_add m.laws.nat_ops m.laws.nat_heads hfA
+      add := natOpS_add m.laws.nat_ops m.laws.nat_heads hAddN hfA
       div := natOpS_div m.laws.nat_ops m.laws.nat_heads m.laws.div_mod hfD
       mod := natOpS_mod m.laws.nat_ops m.laws.nat_heads m.laws.div_mod hfM
-      ble := natOpS_ble m.laws.nat_ops m.laws.nat_heads hfB
+      ble := natOpS_ble m.laws.nat_ops m.laws.nat_heads hBleN hfB
       eqLaw := fun A a b hA ha hb => m.laws.eq_law ciE _ hfE hlE 1 A a b hA ha hb }
 
 namespace StrFrame

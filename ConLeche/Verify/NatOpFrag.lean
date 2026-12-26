@@ -193,7 +193,7 @@ theorem storedNoLevels_congr {env env' : Env} {n : Name} (he : env'.find? n = en
 
 theorem storedNoLevels_of_cons {env : Env} {ci : ConstantInfo} {c n : Name}
     (hname : ci.name = c) (hne : n ≠ c)
-    (h : storedNoLevels ⟨ci :: env.consts, env.tables⟩ n) : storedNoLevels env n := by
+    (h : storedNoLevels ⟨ci :: env.consts, env.tables, env.natUncert⟩ n) : storedNoLevels env n := by
   unfold storedNoLevels at h ⊢
   rwa [Env.find?_cons, ite_eq_right (by rw [hname]; exact Ne.symm hne)] at h
 

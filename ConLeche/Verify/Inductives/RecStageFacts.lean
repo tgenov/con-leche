@@ -58,7 +58,7 @@ theorem swapShList_consBlockRecsR {R : Nat → RecDatum → Bool × List RecRule
   | m, (cvRa, rhss, nIdx, ctorList) :: rest, envA, envB, h => by
     simp only [bareOf, List.map_cons, consBlockRecsBare, consBlockRecsR]
     exact swapShList_consBlockRecsR (R := R) (q := q)
-      (rs := rest) (envA := ⟨_ :: envA.consts, envA.tables⟩) (envB := ⟨_ :: envB.consts, envB.tables⟩)
+      (rs := rest) (envA := ⟨_ :: envA.consts, envA.tables, envA.natUncert⟩) (envB := ⟨_ :: envB.consts, envB.tables, envB.natUncert⟩)
       (ConLeche.SwapShList.cons
         (Or.inr ⟨cvRa, q.majorIdxAt m, q.rulePrefixAt m, _, _, rfl, rfl⟩) h)
 

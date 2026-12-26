@@ -195,7 +195,7 @@ is vacuous. -/
       rec_ctors := ConLeche.RecCtorsStored.empty
       nat_heads := fun hg => by
         rw [show ConLeche.natLitSupported Env.empty = false from rfl] at hg; exact nomatch hg
-      nat_ops := fun c _ ci hf => by
+      nat_ops := fun c _ _ ci hf => by
         rw [show Env.empty.find? c = none from rfl] at hf; exact nomatch hf
       div_mod := fun c _ ci hf => by
         rw [show Env.empty.find? c = none from rfl] at hf; exact nomatch hf

@@ -120,7 +120,7 @@ theorem PushChain.push {env : Env} {fe : FEnv} (h : PushChain env fe)
 pushed. -/
 theorem find?_none_push {fe : FEnv} {ci : ConstantInfo} {n : Name} (hc : fe = mkFEnv fe.env)
     (h : (fe.push ci).find? n = none) : ci.name ≠ n ∧ fe.find? n = none := by
-  have hp : fe.push ci = mkFEnv ⟨ci :: fe.env.consts, fe.env.tables⟩ := by
+  have hp : fe.push ci = mkFEnv ⟨ci :: fe.env.consts, fe.env.tables, fe.env.natUncert⟩ := by
     conv => lhs; rw [hc]
     exact push_mkFEnv _ _
   rw [hp, mkFEnv_find?, Env.find?_cons] at h
@@ -155,7 +155,7 @@ constants of these names in this order is a fresh chain. -/
 /-- After pushing the head's constant, the tail is fresh at the
 extended environment. -/
 theorem FreshNames.step {env : Env} {c : ConstantInfo} {ns : List Name}
-    (h : FreshNames env (c.name :: ns)) : FreshNames ⟨c :: env.consts, env.tables⟩ ns := by
+    (h : FreshNames env (c.name :: ns)) : FreshNames ⟨c :: env.consts, env.tables, env.natUncert⟩ ns := by
   obtain ⟨hnd, hfr⟩ := h
   rw [List.nodup_cons] at hnd
   refine ⟨hnd.2, fun n hn => ?_⟩

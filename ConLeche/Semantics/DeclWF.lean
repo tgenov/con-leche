@@ -42,7 +42,7 @@ theorem ConstantValRun.envWF_cons {env : Env} {cv : ConstantVal} {type' : Expr}
     (hnd : ∀ cv' v h, c ≠ .defnInfo cv' v h) (hnr : ∀ cv' mI rP isK rules, c ≠ .recInfo cv' mI rP isK rules)
     (hni : ∀ cv' caps, c ≠ .indInfo cv' caps)
     (hnc : ∀ cv' nP nF T, c ≠ .ctorInfo cv' nP nF T) :
-    EnvWF ⟨c :: env.consts, env.tables⟩ := by
+    EnvWF ⟨c :: env.consts, env.tables, env.natUncert⟩ := by
   obtain ⟨-, -, hlbt, hitf, hann, htp, htr, -, hshape⟩ := hcv
   obtain ⟨htf', hbt'⟩ := stored_syntax hann hitf hlbt
   refine EnvWF.cons (hshape _ (by rw [hc, hann])) henv ?_ (IndWF.of_not_ind hni)
@@ -57,14 +57,14 @@ theorem ConstantValRun.envWF_cons {env : Env} {cv : ConstantVal} {type' : Expr}
 /-- **An axiom's or an opaque constant's record**, stored as an axiom. -/
 theorem ConstantValRun.envWF_axiom {env : Env} {cv : ConstantVal} {type' : Expr}
     (henv : EnvWF env) (hcv : ConstantValRun env cv type') :
-    EnvWF ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables⟩ :=
+    EnvWF ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables, env.natUncert⟩ :=
   hcv.envWF_cons henv rfl (fun _ _ _ heq => nomatch heq) (fun _ _ _ _ _ heq => nomatch heq)
     (fun _ _ heq => nomatch heq) (fun _ _ _ _ heq => nomatch heq)
 
 /-- **A theorem's record**, stored by its statement. -/
 theorem ConstantValRun.envWF_thm {env : Env} {cv : ConstantVal} {type' : Expr}
     (henv : EnvWF env) (hcv : ConstantValRun env cv type') :
-    EnvWF ⟨.thmInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables⟩ :=
+    EnvWF ⟨.thmInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables, env.natUncert⟩ :=
   hcv.envWF_cons henv rfl (fun _ _ _ heq => nomatch heq) (fun _ _ _ _ _ heq => nomatch heq)
     (fun _ _ heq => nomatch heq) (fun _ _ _ _ heq => nomatch heq)
 
@@ -74,7 +74,7 @@ theorem ConstantValRun.envWF_defn {env : Env} {cv : ConstantVal} {value : Expr}
     {type' value' : Expr} (hint : ReducibilityHint)
     (henv : EnvWF env) (hcv : ConstantValRun env cv type')
     (hv : ValueFrontRun env cv value type' value') :
-    EnvWF ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint :: env.consts, env.tables⟩ := by
+    EnvWF ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint :: env.consts, env.tables, env.natUncert⟩ := by
   obtain ⟨-, -, hlbt, hitf, hann, htp, htr, -, hshape⟩ := hcv
   obtain ⟨htf', hbt'⟩ := stored_syntax hann hitf hlbt
   obtain ⟨hlbv, hivf, hvann, hvp, hvr, -⟩ := hv
@@ -101,7 +101,7 @@ def quotNeeds (k : QuotKind) : List Name :=
 
 /-- A stub environment storing exactly `quotNeeds k`. -/
 def quotStub (k : QuotKind) : Env :=
-  ⟨(quotNeeds k).map fun n => .axiomInfo ⟨n, [], .sort .zero⟩, []⟩
+  ⟨(quotNeeds k).map fun n => .axiomInfo ⟨n, [], .sort .zero⟩, [], []⟩
 
 /-- The stub stores only the needed names. -/
 theorem quotStub_find {k : QuotKind} {n : Name} (h : ((quotStub k).find? n).isSome = true) :
@@ -236,7 +236,7 @@ theorem declQuotRun_envWF {env env₂ : Env} {k : QuotKind} {cv : ConstantVal}
       simp only [quotPredsOk, Bool.and_eq_true] at hp <;>
       rcases hn with rfl | rfl | rfl | rfl <;> simp_all
   have hdom : ∀ n, ((quotStub k).find? n).isSome = true →
-      (Env.find? ⟨(quotPinOf b k).atLps cv.levelParams :: env.consts, env.tables⟩ n).isSome
+      (Env.find? ⟨(quotPinOf b k).atLps cv.levelParams :: env.consts, env.tables, env.natUncert⟩ n).isSome
         = true := by
     intro n hn
     rw [Env.find?_cons]
@@ -280,8 +280,35 @@ theorem declWFStepRun
     (h : DeclKindRun Ind env d env₂) : EnvWF env₂ := by
   cases d with
   | defnDecl cv value hint =>
-    obtain ⟨type', value', hcv, hv, rfl, -, -⟩ := h
-    exact hcv.envWF_defn hint henv hv
+    obtain ⟨type', value', hcv, hv, heq, -, -⟩ := h
+    rcases heq with ⟨rfl, -⟩ | ⟨-, rfl⟩
+    · exact hcv.envWF_defn hint henv hv
+    · have hwf := hcv.envWF_defn hint henv hv
+      have hcr : ∀ (e : Expr) (E : Env) (d : Name),
+          e.constsResolve (E.markNatUncert d) = e.constsResolve E := by
+        intro e E d
+        induction e with
+        | bvar _ | sort _ | const _ _ => rfl
+        | lit l => cases l <;> rfl
+        | fvar _ ty ih => simp only [Expr.constsResolve, ih]
+        | app f a ih1 ih2 => simp only [Expr.constsResolve, ih1, ih2]
+        | lam ty b ih1 ih2 | forallE ty b ih1 ih2 => simp only [Expr.constsResolve, ih1, ih2]
+        | letE ty v b ih1 ih2 ih3 => simp only [Expr.constsResolve, ih1, ih2, ih3]
+        | proj _ _ s ih => simp only [Expr.constsResolve, ih]; rfl
+      refine ⟨fun c hc => ?_, hwf.2, fun t ht => ?_, hwf.4, hwf.5, hwf.6⟩
+      · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hwf.1 c hc
+        exact ⟨h1, h2, by rw [hcr]; exact h3, h4,
+          fun cv' v h' he => by
+            obtain ⟨a, b, c', d'⟩ := h5 cv' v h' he
+            exact ⟨a, b, by rw [hcr]; exact c', d'⟩,
+          fun cv' mI rP isK rls he r hr => by
+            obtain ⟨a, b, c', d', e'⟩ := h6 cv' mI rP isK rls he r hr
+            exact ⟨a, b, by rw [hcr]; exact c', d',
+              fun lvls pins hf => by simpa [hcr] using e' lvls pins hf⟩⟩
+      · obtain ⟨h1, h2, h3⟩ := hwf.3 t ht
+        exact ⟨h1, h2, fun i b hb => by
+          obtain ⟨a, b', c', d'⟩ := h3 i b hb
+          exact ⟨a, b', by rw [hcr]; exact c', d'⟩⟩
   | thmDecl cv value =>
     obtain ⟨-, type', value', hcv, -, -, rfl⟩ := h
     exact hcv.envWF_thm henv

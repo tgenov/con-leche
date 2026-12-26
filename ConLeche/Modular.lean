@@ -111,7 +111,8 @@ def EntryScoped (R : Env) (ci : ConstantInfo) : Prop :=
     r.rhs.constsResolve R = true ∧ (R.find? r.ctor).isSome = true ∧
     ∀ lvls pins, r.fire = .nested lvls pins → ∀ p ∈ pins, p.constsResolve R = true) ∧
   (∀ cv caps, ci = .indInfo cv caps → ∀ m ∈ caps.all, (R.find? m).isSome = true) ∧
-  ∀ d ∈ pinFootprint ci.toConstantVal.name, (R.find? d).isSome = true
+  ((ci.toConstantVal.name ∈ natOpNames → ci.toConstantVal.name ∉ R.natUncert) →
+    ∀ d ∈ pinFootprint ci.toConstantVal.name, (R.find? d).isSome = true)
 
 /-- **What a record reads is stored in `R`**: its constants' laws and its tables (a table's
 constructor and bodies). -/
@@ -204,7 +205,7 @@ whose names `i`'s context stores and whose copies agree with `i`'s. -/
 noncomputable def readsAlike (dev : Nat → Module) (i b : Nat) : Env :=
   ⟨(dev b).own.consts.filter fun c =>
     decide (((dev i).context.find? c.toConstantVal.name).isSome = true ∧
-      Agree dev i b c.toConstantVal.name), []⟩
+      Agree dev i b c.toConstantVal.name), [], []⟩
 
 /-! ## The local checks -/
 

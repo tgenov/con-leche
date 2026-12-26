@@ -39,9 +39,10 @@ variable {V : Type w} [SetTheory V]
 
 /-- **The binary acceleration's semantic row**: an operation applied to two literal readings,
 graded and not the point, is `natOpResult`, which is graded. -/
-@[expose] def NatOpRow (M : Name → List Nat → V) (φ : Name → Nat) : Prop :=
+@[expose] def NatOpRow (env : Env) (M : Name → List Nat → V) (φ : Name → Nat) : Prop :=
   ∀ {c : Name} {wa wb r : Expr} {n₁ n₂ : Nat},
     c ∈ natBinOpNames →
+    env.isNatUncert c = false →
     ConLeche.rawNatLit? wa = some n₁ → ConLeche.rawNatLit? wb = some n₂ →
     ConLeche.natOpResult c n₁ n₂ = some r →
     ∀ σ : Nat → V, WellDenoted M φ σ ρ₀ (.app (.app (.const c []) wa) wb) →
@@ -51,7 +52,7 @@ graded and not the point, is `natOpResult`, which is graded. -/
 /-- **The binary acceleration's head**: an operation's value, where it is not the point, is
 a function on `Nat` of a function on `Nat`, and the literal basis is supported. -/
 @[expose] def NatOpHead (env : Env) (M : Name → List Nat → V) : Prop :=
-  ∀ {c : Name}, c ∈ natBinOpNames → M c [] ≠ pt →
+  ∀ {c : Name}, c ∈ natBinOpNames → env.isNatUncert c = false → M c [] ≠ pt →
     ConLeche.natLitSupported env = true ∧
     ∃ (b₁ b₂ : Nat) (X : V),
       M c [] ∈ˢ piR b₁ (M ConLeche.natName []) (fun _ => piR b₂ (M ConLeche.natName []) fun _ => X)
@@ -79,7 +80,7 @@ structure RulesInputs {env : Env} (m : EnvModel V env) (φ : Name → Nat) : Pro
   /-- the basis's literal kinds (model-free) -/
   nat_kinds : ConLeche.NatKinds env
   /-- literal tier: the binary operations -/
-  nat_op : NatOpRow m.M φ
+  nat_op : NatOpRow env m.M φ
   /-- literal tier: the binary operations' heads, over `Nat` -/
   nat_op_head : NatOpHead env m.M
   /-- literal tier: the byte array operations -/

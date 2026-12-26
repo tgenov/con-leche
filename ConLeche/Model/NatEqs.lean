@@ -299,9 +299,9 @@ extension — its shape is env-free, and its `Bool`-codomain storedness
 conjunct is descended separately by the caller). -/
 theorem natOpPinnedOk_descend {c₀ : ConstantInfo} {n : Name}
     (hne : n ≠ c₀.name)
-    (hok : ConLeche.natOpPinnedOk ⟨c₀ :: env.consts, env.tables⟩ n = true) :
+    (hok : ConLeche.natOpPinnedOk ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ n = true) :
     ∃ cin, env.find? n = some cin ∧ cin.toConstantVal.levelParams = [] ∧
-      ConLeche.natOpTyPinned ⟨c₀ :: env.consts, env.tables⟩ n
+      ConLeche.natOpTyPinned ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ n
         cin.toConstantVal.type = true := by
   obtain ⟨cin, hf2, hl, hp⟩ := ConLeche.natOpPinnedOk_inv hok
   refine ⟨cin, ?_, hl, hp⟩
@@ -411,7 +411,8 @@ theorem eval_substConst0_frag {M M' : Name → List Nat → V} {c : Name} {v : E
 /-- **One operation's entry at a fresh cons** that is not it. -/
 theorem natOpsS_entry_cons {M M' : Name → List Nat → V} {c₀ : ConstantInfo}
     (h : NatOps env M) (hfresh : env.find? c₀.name = none) (hag : AgreeOn env M M')
-    {c : Name} (hcN : c ∈ ConLeche.natOpNames) (hne : c₀.name ≠ c) {ci : ConstantInfo}
+    {c : Name} (hcN : c ∈ ConLeche.natOpNames) (hcUnc : c ∉ env.natUncert)
+    (hne : c₀.name ≠ c) {ci : ConstantInfo}
     (hf₂ : (env.consC c₀).find? c = some ci) :
     natOpGuard (env.consC c₀) c = true ∧
     (ConLeche.natOpDeps c).all (ConLeche.natOpPinnedOk (env.consC c₀)) = true ∧
@@ -419,7 +420,7 @@ theorem natOpsS_entry_cons {M M' : Name → List Nat → V} {c₀ : ConstantInfo
       x ∈ˢ M' ConLeche.natName [] → y ∈ˢ M' ConLeche.natName [] →
       eval M' φ (natVars x y) ρ₀ eq.1 = eval M' φ (natVars x y) ρ₀ eq.2 := by
   rw [find?_consC_ne hne] at hf₂
-  obtain ⟨hg, hpin, hlaws⟩ := h c hcN ci hf₂
+  obtain ⟨hg, hpin, hlaws⟩ := h c hcN hcUnc ci hf₂
   obtain ⟨hN, -, -, -, -⟩ := ConLeche.Verify.natOpGuard_stored hg hpin
   obtain ⟨ciN, hfN, -⟩ := ConLeche.Verify.storedNoLevels_exists hN
   have hNs : (env.find? ConLeche.natName).isSome = true := by rw [hfN]; rfl
@@ -439,8 +440,8 @@ theorem natOpsS_cons_fresh {M M' : Name → List Nat → V} {c₀ : ConstantInfo
     (h : NatOps env M) (hfresh : env.find? c₀.name = none) (hag : AgreeOn env M M')
     (hnothead : c₀.name ∉ ConLeche.natOpNames) :
     NatOps (env.consC c₀) M' := by
-  intro c hcN ci hf₂
-  exact natOpsS_entry_cons h hfresh hag hcN (by rintro rfl; exact hnothead hcN) hf₂
+  intro c hcN hcUnc ci hf₂
+  exact natOpsS_entry_cons h hfresh hag hcN hcUnc (by rintro rfl; exact hnothead hcN) hf₂
 
 /-- **A certified operation's dependencies at its install** (`natOpDepsOk_install` on
 values): a stored dependency other than the operation carries its own law, which records its
@@ -462,9 +463,10 @@ theorem natOpDepsOkS_install {M : Name → List Nat → V} (hops : NatOps env M)
       rwa [find?_consC_ne (fun h => hne h.symm)] at hs2
     obtain ⟨cin, hfn⟩ := Option.isSome_iff_exists.mp hsE
     have hnm := ConLeche.natOpDeps_mem hc hn
+    have hunc : n ∉ env.natUncert := ConLeche.natOpGuard_dep_not_uncert hg n hn
     have hok : (ConLeche.natOpDeps n).all (ConLeche.natOpPinnedOk env) = true := by
       rcases hnm with hm | hm
-      · exact (hops n hm cin hfn).2.1
+      · exact (hops n hm hunc cin hfn).2.1
       · exact (hdm n hm cin hfn).2.1
     exact ConLeche.Verify.natOpPinnedOk_cons hfresh
       (List.all_eq_true.mp hok n (ConLeche.mem_natOpDeps_self hnm))
@@ -550,9 +552,9 @@ theorem natOpsS_install {M M' : Name → List Nat → V}
     NatOps (env.consC (.defnInfo ⟨c, lps, type'⟩ value' hint)) M' := by
   have hdepsOk := natOpDepsOkS_install hprev hdm (ci := .defnInfo ⟨c, lps, type'⟩ value' hint)
     rfl hfresh (Or.inl hcmem) hg2 hself
-  intro cq hcqN ci' hf₂
+  intro cq hcqN hcqUnc ci' hf₂
   by_cases hne : cq = c
-  case neg => exact natOpsS_entry_cons (c₀ := .defnInfo ⟨c, lps, type'⟩ value' hint) hprev hfresh hag hcqN (fun h => hne h.symm) hf₂
+  case neg => exact natOpsS_entry_cons (c₀ := .defnInfo ⟨c, lps, type'⟩ value' hint) hprev hfresh hag hcqN hcqUnc (fun h => hne h.symm) hf₂
   subst cq
   refine ⟨hg2, hdepsOk, fun eq hq φ => ?_⟩
   obtain ⟨e1, e2⟩ := eq

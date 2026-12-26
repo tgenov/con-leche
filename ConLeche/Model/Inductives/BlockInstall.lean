@@ -150,7 +150,7 @@ theorem consSumCtors_consts (nP : Nat) (T : Name) :
   | [], _ => rfl
   | c :: cs, env => by
     rw [show ConLeche.consSumCtors nP T (c :: cs) env
-      = ConLeche.consSumCtors nP T cs ⟨.ctorInfo c.1 nP c.2 T :: env.consts, env.tables⟩ from rfl,
+      = ConLeche.consSumCtors nP T cs ⟨.ctorInfo c.1 nP c.2 T :: env.consts, env.tables, env.natUncert⟩ from rfl,
       consSumCtors_consts nP T cs]
     simp
 
@@ -232,7 +232,7 @@ omit [SetTheory V] in
 /-- **The constructors' environment, as a list.** -/
 theorem consBlockCtors_eq_list (p : BlockShape) (env : Env) :
     ConLeche.consBlockCtors p.nP p.ctorGroups env =
-      ⟨((ctorIx p).map (ctorCI p)).reverse ++ env.consts, env.tables⟩ := by
+      ⟨((ctorIx p).map (ctorCI p)).reverse ++ env.consts, env.tables, env.natUncert⟩ := by
   rw [← ctorGroups_flat, ← consBlockCtors_consts, ← consBlockCtors_tables p.nP p.ctorGroups env]
 
 omit [SetTheory V] in
@@ -260,7 +260,7 @@ omit [SetTheory V] in
 /-- A constant of a consed list with distinct names is found at its name. -/
 theorem find?_append_nodup :
     ∀ {new : List ConstantInfo}, (new.map (·.name)).Nodup → ∀ {c : ConstantInfo}, c ∈ new →
-      ∀ (env : Env), Env.find? ⟨new ++ env.consts, env.tables⟩ c.name = some c
+      ∀ (env : Env), Env.find? ⟨new ++ env.consts, env.tables, env.natUncert⟩ c.name = some c
   | [], _, _, h, _ => nomatch h
   | a :: new, hnd, c, hc, env => by
     simp only [List.map_cons, List.nodup_cons, List.mem_map] at hnd

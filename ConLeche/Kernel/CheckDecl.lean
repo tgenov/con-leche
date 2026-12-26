@@ -32,33 +32,24 @@ def checkDeclKind (ops : CheckerOps m) (pins : List NatOpPinSet) (env : Env)
   match d with
   | .defnDecl cv value hint => do
     checkConstantVal ops env cv true
-    let env2 ← checkDefnVal ops env cv value hint
-    -- Structural-Nat pins: the fast-path ops must be the standard
-    -- structural recursions — their recurrence equations are checked
-    -- by definitional equality here, once, so the literal fast path's
-    -- reduction-time certification never fails on an accepted
-    -- environment.  A nonstandard definition under one of these names
-    -- is positively unsupported.  The equations are certified in the
-    -- *pre-insertion* environment with the operation's self-references
-    -- replaced by its stored value (see `ConLeche/Kernel/Core.lean`:
-    -- certifying after insertion would let the operation's own fast
-    -- path discharge its all-literal equations vacuously), and the
-    -- operation's stored type is pinned (its dependencies need only be
-    -- stored: each one's own install pins and certifies it).
+    let mut env2 ← checkDefnVal ops env cv value hint
+    -- Structural-Nat pins: certify the operation's recurrence equations
+    -- in the pre-insertion environment. If certification fails (custom or
+    -- poisoned Nat prelude), install the definition normally but mark it
+    -- uncertified in `env2.natUncert` so `reduceNat` skips it and falls
+    -- back to ordinary delta unfolding.
     if natOpNames.contains cv.name then
-      unless natOpGuard env2 cv.name && natOpStoredOk env2 cv.name do
-        throw (.notImplemented
-          s!"nonstandard structural Nat operation environment ({cv.name})")
-      match env2.find? cv.name with
-      | some (.defnInfo _ value' _) =>
-        let ok ← certifyEqs (ops.isDefEq env) 2
-          ((natOpEquations 0 cv.name).map fun eq =>
-            (Expr.substConst0 cv.name value' eq.1,
-             Expr.substConst0 cv.name value' eq.2))
-        unless ok do
-          throw (.notImplemented
-            s!"nonstandard structural Nat operation ({cv.name})")
-      | _ => throw (.internal s!"structural Nat operation not stored ({cv.name})")
+      let ok ← if natOpGuard env2 cv.name && natOpStoredOk env2 cv.name then
+        match env2.find? cv.name with
+        | some (.defnInfo _ value' _) =>
+          certifyEqs (ops.isDefEq env) 2
+            ((natOpEquations 0 cv.name).map fun eq =>
+              (Expr.substConst0 cv.name value' eq.1,
+               Expr.substConst0 cv.name value' eq.2))
+        | _ => throw (.internal s!"structural Nat operation not stored ({cv.name})")
+      else pure false
+      unless ok do
+        env2 := env2.markNatUncert cv.name
     -- The byte array operations (lean4#16917), certified alike: the byte
     -- array literal's support constants stored with their pinned types, the
     -- operation's type pinned, its recurrences checked before it is stored.
@@ -124,7 +115,7 @@ def checkDeclKind (ops : CheckerOps m) (pins : List NatOpPinSet) (env : Env)
     else do
       checkConstantVal ops env cv (allowSorry := true)
       if stdAxiomOk env cv then
-        pure ⟨.axiomInfo cv :: env.consts, env.tables⟩
+        pure ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩
       else if cv.name = trustCompilerName then
         -- `Lean.trustCompiler : True` is trivially realizable (task
         -- #95): installed exactly like a checked `opaque` with witness
@@ -133,7 +124,7 @@ def checkDeclKind (ops : CheckerOps m) (pins : List NatOpPinSet) (env : Env)
         -- checked for that value, and the model interprets the constant
         -- by `True.intro`'s interpretation.
         if trustCompilerOk env cv then
-          pure ⟨.axiomInfo cv :: env.consts, env.tables⟩
+          pure ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩
         else throw (.notImplemented
           s!"unsupported Lean.trustCompiler shape ({cv.name})")
       else if cv.name = ofReduceNatName ∨ cv.name = ofReduceBoolName then
@@ -142,7 +133,7 @@ def checkDeclKind (ops : CheckerOps m) (pins : List NatOpPinSet) (env : Env)
         -- reduce opaque, `∀ a b, reduce a = b → a = b` interprets to an
         -- inhabited proposition (the hypothesis *is* the conclusion).
         if ofReduceAxOk env cv then
-          pure ⟨.axiomInfo cv :: env.consts, env.tables⟩
+          pure ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩
         else throw (.notImplemented
           s!"unsupported compiler-trust axiom environment ({cv.name})")
       else if cv.name = propextName ∨ cv.name = choiceName then

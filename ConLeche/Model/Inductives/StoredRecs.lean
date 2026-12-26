@@ -65,7 +65,7 @@ their rules' constructors stored below. -/
 omit [SetTheory V] in
 theorem find?_append_of_fresh' {new : List ConstantInfo} {n : Name} {ci : ConstantInfo}
     (hf : envC.find? n = some ci) (hfr : ∀ c ∈ new, envC.find? c.name = none) :
-    (⟨new ++ envC.consts, envC.tables⟩ : Env).find? n = some ci := by
+    (⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ : Env).find? n = some ci := by
   show List.find? _ (_ ++ _) = _
   rw [List.find?_append]
   rw [List.find?_eq_none.mpr fun c hc he => by
@@ -79,7 +79,7 @@ omit [SetTheory V] in
 /-- **A recursors' extension is an extension** (lookups kept, no table added). -/
 theorem envExtS_recsCons (hwfC : ConLeche.EnvWF envC) {new : List ConstantInfo}
     (hfr : ∀ c ∈ new, envC.find? c.name = none) :
-    EnvExtS envC ⟨new ++ envC.consts, envC.tables⟩ where
+    EnvExtS envC ⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ where
   find _ _ hf := find?_append_of_fresh' hf hfr
   table T := by
     unfold Env.findTable?
@@ -97,7 +97,7 @@ theorem envExtS_recsCons (hwfC : ConLeche.EnvWF envC) {new : List ConstantInfo}
 /-- The laws but the table laws and the fired ι contract, iterated along the conses. -/
 theorem lawsS_consList (h : EnvLaws V envC M) :
     ∀ (new : List ConstantInfo), FreshRecs envC new →
-      let E : Env := ⟨new ++ envC.consts, envC.tables⟩
+      let E : Env := ⟨new ++ envC.consts, envC.tables, envC.natUncert⟩
       NatHeads E M ∧ NatOps E M ∧ DivMod E M ∧ ByteOps E M ∧ EqLaw E M ∧ ReduceOps E M ∧
         BasisPinned E M ∧ ConLeche.RecCtorsStored E
   | [], _ => ⟨h.nat_heads, h.nat_ops, h.div_mod, h.byte_ops, h.eq_law, h.reduce_ops,
@@ -109,14 +109,14 @@ theorem lawsS_consList (h : EnvLaws V envC M) :
       ⟨hfr', (List.nodup_cons.mp hnd).2, fun c' h' => hrec c' (List.mem_cons_of_mem _ h'),
         fun c' h' => hres c' (List.mem_cons_of_mem _ h')⟩
     -- the head is fresh above the rest
-    have hfresh : (⟨rest ++ envC.consts, envC.tables⟩ : Env).find? c.name = none := by
+    have hfresh : (⟨rest ++ envC.consts, envC.tables, envC.natUncert⟩ : Env).find? c.name = none := by
       show List.find? _ (_ ++ _) = none
       rw [List.find?_append, List.find?_eq_none.mpr fun c' hc' he => by
         have : c'.name = c.name := by simpa using he
         exact (List.nodup_cons.mp hnd).1
           (by show c.name ∈ _; rw [← this]; exact List.mem_map_of_mem hc')]
       exact hfr c List.mem_cons_self
-    have hag : AgreeOn (⟨rest ++ envC.consts, envC.tables⟩ : Env) M M := fun _ _ => rfl
+    have hag : AgreeOn (⟨rest ++ envC.consts, envC.tables, envC.natUncert⟩ : Env) M M := fun _ _ => rfl
     obtain ⟨hrr, hrb⟩ := hres c List.mem_cons_self
     obtain ⟨cv, mI, rP, isK, rules, hc, hctors⟩ := hrec c List.mem_cons_self
     have hnN := nat_names_of_unreserved hrb
@@ -126,7 +126,7 @@ theorem lawsS_consList (h : EnvLaws V envC M) :
       exact ⟨fun h => by simp [h] at hrr, fun h => by simp [h] at hrr,
         fun h => by simp [h] at hrr⟩
     have hctors' : ∀ cvR mI rP isK rules', c = .recInfo cvR mI rP isK rules' →
-        ∀ r ∈ rules', ∃ cvj cnP cnF T, (⟨rest ++ envC.consts, envC.tables⟩ : Env).find?
+        ∀ r ∈ rules', ∃ cvj cnP cnF T, (⟨rest ++ envC.consts, envC.tables, envC.natUncert⟩ : Env).find?
           (RecRule.ctor r) = some (.ctorInfo cvj cnP cnF T) := by
       intro cvR mI' rP' isK' rules' hc' r hr
       rw [hc] at hc'
@@ -144,13 +144,13 @@ theorem lawsS_consList (h : EnvLaws V envC M) :
 /-- **The laws across fresh recursors** (see the module docstring), given the fired ι contract. -/
 theorem envLawsS_recsCons (hwfC : ConLeche.EnvWF envC) (h : EnvLaws V envC M)
     {new : List ConstantInfo} (hnew : FreshRecs envC new)
-    (hrec : RecRules ⟨new ++ envC.consts, envC.tables⟩ M) :
-    EnvLaws V ⟨new ++ envC.consts, envC.tables⟩ M := by
+    (hrec : RecRules ⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ M) :
+    EnvLaws V ⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ M := by
   obtain ⟨h1, h2, h3, h8, h4, h5, h6, h7⟩ := lawsS_consList h new hnew
   have hx := envExtS_recsCons hwfC hnew.1
   -- a name's lookup is the old one, or a new recursor
-  have hold : ∀ n, (⟨new ++ envC.consts, envC.tables⟩ : Env).find? n = envC.find? n ∨
-      ∃ cv mI rP isK rules, (⟨new ++ envC.consts, envC.tables⟩ : Env).find? n =
+  have hold : ∀ n, (⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ : Env).find? n = envC.find? n ∨
+      ∃ cv mI rP isK rules, (⟨new ++ envC.consts, envC.tables, envC.natUncert⟩ : Env).find? n =
         some (.recInfo cv mI rP isK rules) := by
     intro n
     show (new ++ envC.consts).find? (·.name == n) = envC.consts.find? (·.name == n) ∨ _
@@ -452,7 +452,7 @@ section Conses
 omit [SetTheory V] in
 theorem consBlockRecsT_eq_list (q : BlockShape) :
     ∀ (m : Nat) (L : List (ConstantVal × TargetMajor × List Expr)) (env : Env),
-      ConLeche.consBlockRecsT q m L env = ⟨(recEntries q m L).reverse ++ env.consts, env.tables⟩
+      ConLeche.consBlockRecsT q m L env = ⟨(recEntries q m L).reverse ++ env.consts, env.tables, env.natUncert⟩
   | _, [], env => by cases env; rfl
   | m, (cv, M, rhss) :: rest, env => by
     simp only [ConLeche.consBlockRecsT, recEntries, List.reverse_cons, List.append_assoc]
@@ -538,7 +538,7 @@ omit [SetTheory V] in
 theorem consBlockRecsBare_eq_list (q : BlockShape) :
     ∀ (m : Nat) (L : List (ConstantVal × TargetMajor × List Expr)) (env : Env),
       ConLeche.consBlockRecsBare q m (L.map fun t => (t.1, t.2.1.nIdx)) env =
-        ⟨(bareEntries q m L).reverse ++ env.consts, env.tables⟩
+        ⟨(bareEntries q m L).reverse ++ env.consts, env.tables, env.natUncert⟩
   | _, [], env => by cases env; rfl
   | m, t :: rest, env => by
     simp only [List.map_cons, ConLeche.consBlockRecsBare, bareEntries, List.reverse_cons,

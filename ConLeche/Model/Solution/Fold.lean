@@ -187,7 +187,7 @@ theorem sideFold (hind : IndTier V) {JS : Solution} {envS Ef : Env} (hJ : JS.idx
     | some cv =>
       obtain ⟨-, hfe, hwhy, hb, hrunV⟩ :=
         checkRecordC_justified_run (pins := pins) mp.wf hj (CSOKF.fresh _) hC
-      have hwf₂ : EnvWF ⟨.axiomInfo cv :: E.consts, E.tables⟩ := by
+      have hwf₂ : EnvWF ⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩ := by
         have := hwf₁; rwa [hfe] at this
       have hEf : Ef.find? cv.name = some (.axiomInfo cv) := by
         refine hEF _ _ ?_
@@ -200,7 +200,7 @@ theorem sideFold (hind : IndTier V) {JS : Solution} {envS Ef : Env} (hJ : JS.idx
         (fun x ci h => hEF x ci (hEE₁ x ci h))
         (fun x h => (hEFt x (by rw [pushChain_find_old hch1 h]; exact h)).trans (hEE₁t x h))
         hj hwhy hb hrunV hwf₂ hEf
-      have hE₁ : fe₁.env = ⟨.axiomInfo cv :: E.consts, E.tables⟩ := by rw [hfe]; rfl
+      have hE₁ : fe₁.env = ⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩ := by rw [hfe]; rfl
       refine ih hq hmatR (L := L ++ [pd]) (hE₁ ▸ hfe₁) hfe (hE₁ ▸ hnd₁)
         (hE₁ ▸ hscE₁) mp' hcov' hN' fun x hx hsx => ?_
       by_cases hxo : (E.find? x).isSome = true

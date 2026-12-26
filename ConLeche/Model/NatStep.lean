@@ -46,7 +46,7 @@ it is the next literal, graded. -/
 its `natOpResult`, graded. -/
 @[expose] def NatOpRow (env : Env) (M : Name → List Nat → V) (φ : Name → Nat) : Prop :=
   ∀ {σ : Nat → V} {ρ : Nat → V} {c : Name} {wa wb r : Expr} {n₁ n₂ : Nat},
-    c ∈ ConLeche.Rules.natBinOpNames → (env.find? c).isSome = true →
+    c ∈ ConLeche.Rules.natBinOpNames → (env.find? c).isSome = true → c ∉ env.natUncert →
     ConLeche.rawNatLit? wa = some n₁ → ConLeche.rawNatLit? wb = some n₂ →
     natOpResult c n₁ n₂ = some r →
     WellDenoted M φ σ ρ (.app (.app (.const c []) wa) wb) →
@@ -57,6 +57,7 @@ function space over the stored `Nat` of a function space over it, and the litera
 stored.  `Red.natOp_sound` reads the domains off it. -/
 @[expose] def NatOpHead (env : Env) (M : Name → List Nat → V) : Prop :=
   ∀ {c : Name}, c ∈ ConLeche.Rules.natBinOpNames → (env.find? c).isSome = true →
+    c ∉ env.natUncert →
     natLitSupported env = true ∧
     ∃ (b₁ b₂ : Nat) (X : V),
       M c [] ∈ˢ piR b₁ (M natName []) (fun _ => piR b₂ (M natName []) (fun _ => X))
@@ -101,12 +102,13 @@ theorem natBinOp_mem {c : Name} (hc : c ∈ ConLeche.Rules.natBinOpNames) :
 /-- A stored certified operation's guard and pins (`natOpGuardLaw_of`), off `nat_ops`/
 `div_mod`. -/
 theorem natOpGuardS (m : EnvModel V env) {c : Name}
-    (hc : c ∈ ConLeche.natOpNames ∨ c ∈ ConLeche.natDivModNames) {ci : ConstantInfo}
+    (hc : c ∈ ConLeche.natOpNames ∨ c ∈ ConLeche.natDivModNames)
+    (hunc : c ∈ ConLeche.natOpNames → c ∉ env.natUncert) {ci : ConstantInfo}
     (hf : env.find? c = some ci) :
     ConLeche.natOpGuard env c = true ∧
       (ConLeche.natOpDeps c).all (ConLeche.natOpPinnedOk env) = true := by
   rcases hc with hm | hm
-  · exact ⟨(m.laws.nat_ops c hm ci hf).1, (m.laws.nat_ops c hm ci hf).2.1⟩
+  · exact ⟨(m.laws.nat_ops c hm (hunc hm) ci hf).1, (m.laws.nat_ops c hm (hunc hm) ci hf).2.1⟩
   · exact ⟨(m.laws.div_mod c hm ci hf).1, (m.laws.div_mod c hm ci hf).2.1⟩
 
 /-! ## The rows, proved -/
@@ -123,9 +125,9 @@ theorem natSuccRowS_of (m : EnvModel V env) (φ : Name → Nat) : NatSuccRow env
 value of `natOpResult`; a literal reduct is graded by the literal heads, a `Bool` constructor
 trivially. -/
 theorem natOpRowS_of (m : EnvModel V env) (φ : Name → Nat) : NatOpRow env m.M φ := by
-  intro σ ρ c wa wb r n₁ n₂ hc hst hrawa hrawb hres _
+  intro σ ρ c wa wb r n₁ n₂ hc hst hunc hrawa hrawb hres _
   obtain ⟨ci, hf⟩ := Option.isSome_iff_exists.mp hst
-  have hnat := (ConLeche.natOpGuard_inv (natOpGuardS m (natBinOp_mem hc) hf).1).1
+  have hnat := (ConLeche.natOpGuard_inv (natOpGuardS m (natBinOp_mem hc) (fun _ => hunc) hf).1).1
   have hops := m.laws.nat_ops
   have hnh := m.laws.nat_heads
   have hdm := m.laws.div_mod
@@ -148,12 +150,12 @@ theorem natOpRowS_of (m : EnvModel V env) (φ : Name → Nat) : NatOpRow env m.M
     exact ⟨trivial, hop⟩
   rcases natBinOp_cases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl
-  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_add hops hnh hf n₁ n₂)
-  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_sub hops hnh hf n₁ n₂)
-  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_mul hops hnh hf n₁ n₂)
-  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_pow hops hnh hf n₁ n₂)
-  · exact closeB _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_beq hops hnh hf n₁ n₂)
-  · exact closeB _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_ble hops hnh hf n₁ n₂)
+  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_add hops hnh hunc hf n₁ n₂)
+  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_sub hops hnh hunc hf n₁ n₂)
+  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_mul hops hnh hunc hf n₁ n₂)
+  · exact close _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_pow hops hnh hunc hf n₁ n₂)
+  · exact closeB _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_beq hops hnh hunc hf n₁ n₂)
+  · exact closeB _ (by simpa +decide [natOpResult] using hres.symm) (natOpS_ble hops hnh hunc hf n₁ n₂)
   · exact close _ (by simpa +decide [natOpResult] using hres.symm)
       (natOpS_div hops hnh hdm hf n₁ n₂)
   · exact close _ (by simpa +decide [natOpResult] using hres.symm)
@@ -175,10 +177,10 @@ theorem natOpRowS_of (m : EnvModel V env) (φ : Name → Nat) : NatOpRow env m.M
 level-free constant, and its value inhabits that type's value (`const_ty`), a two-step function
 space over the stored `Nat`. -/
 theorem natOpHeadS_of (m : EnvModel V env) : NatOpHead env m.M := by
-  intro c hc hst
+  intro c hc hst hunc
   obtain ⟨ci, hf⟩ := Option.isSome_iff_exists.mp hst
   have hmemN := natBinOp_mem hc
-  obtain ⟨hguard, hpins⟩ := natOpGuardS m hmemN hf
+  obtain ⟨hguard, hpins⟩ := natOpGuardS m hmemN (fun _ => hunc) hf
   have hnp : ¬(c = ConLeche.natPredName) := by
     rcases natBinOp_cases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl <;> decide

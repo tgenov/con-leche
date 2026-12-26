@@ -55,12 +55,15 @@ theorem EnvModel.storedFacts {env : Env} (m : EnvModel V env) (hN : NatFacts env
     rw [hc]; rfl
   boolCtors := by
     have hg : ∀ c, c ∈ ConLeche.natOpNames → (c = ConLeche.natBeqName ∨ c = ConLeche.natBleName) →
-        (env.find? c).isSome = true →
+        (env.find? c).isSome = true ∧ env.isNatUncert c = false →
         (env.find? ConLeche.boolTrueName).isSome = true ∧
           (env.find? ConLeche.boolFalseName).isSome = true := by
-      intro c hmemc hc hs
+      intro c hmemc hc ⟨hs, hunc⟩
+      have hunc' : c ∉ env.natUncert := fun hm => by
+        simp only [ConLeche.Env.isNatUncert] at hunc
+        rw [List.contains_iff_mem.mpr hm] at hunc; exact nomatch hunc
       obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hs
-      obtain ⟨-, -, hb⟩ := ConLeche.natOpGuard_inv (m.laws.nat_ops c hmemc ci hci).1
+      obtain ⟨-, -, hb⟩ := ConLeche.natOpGuard_inv (m.laws.nat_ops c hmemc hunc' ci hci).1
       obtain ⟨⟨ciT, hT, -⟩, ⟨ciF, hF', -⟩⟩ := hb (by rcases hc with h | h <;> simp [h])
       rw [hT, hF']
       exact ⟨rfl, rfl⟩

@@ -29,7 +29,7 @@ theorem checkRecordC_justified_run {env : Env} (henv : EnvWF env) {J : Solution}
     {cv : ConstantVal} (hj : justifiable pd = some cv) {s₀ : CState} (hres : CSOKF s₀)
     {fe' : FEnv} {s' : CState}
     (h : checkRecordC .verified pins (some J) (mkFEnv env) pd s₀ = .ok (fe', s')) :
-    CSOKF s' ∧ fe' = mkFEnv ⟨.axiomInfo cv :: env.consts, env.tables⟩ ∧
+    CSOKF s' ∧ fe' = mkFEnv ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩ ∧
       justifyWhy J (mkFEnv env) cv = none ∧ basisNamesOk pd = true ∧
       ConstantValRun env cv cv.type := by
   unfold checkRecordC at h

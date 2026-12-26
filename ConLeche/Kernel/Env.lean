@@ -477,12 +477,19 @@ are read by `.proj` nodes alone, keyed on the structure's name
 structure Env where
   consts : List ConstantInfo
   tables : List ProjTable
+  natUncert : List Name := []
   deriving Repr, Inhabited
 
 namespace Env
 
 /-- The empty environment; the starting point of every checker run. -/
-def empty : Env := ⟨[], []⟩
+def empty : Env := ⟨[], [], []⟩
+
+def isNatUncert (env : Env) (n : Name) : Bool :=
+  env.natUncert.contains n
+
+def markNatUncert (env : Env) (n : Name) : Env :=
+  { env with natUncert := n :: env.natUncert }
 
 def find? (env : Env) (n : Name) : Option ConstantInfo :=
   env.consts.find? (·.name == n)

@@ -144,7 +144,7 @@ theorem natModHeadS (m : EnvModel V env) {ci : ConstantInfo}
       piV (m.M ConLeche.natName []) fun _ => m.M ConLeche.natName [] := by
   have hc : ConLeche.natModName ∈ ConLeche.natOpNames ∨
       ConLeche.natModName ∈ ConLeche.natDivModNames := Or.inr (by decide)
-  obtain ⟨-, hpins⟩ := natOpGuardS m hc hf
+  obtain ⟨-, hpins⟩ := natOpGuardS m hc (fun h => absurd h (by decide)) hf
   obtain ⟨_, hfc, hlpc⟩ :=
     ConLeche.natOpDepsOk_inv hpins _ (ConLeche.mem_natOpDeps_self hc)
   rw [hf] at hfc

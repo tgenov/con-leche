@@ -49,7 +49,7 @@ theorem constsRen_refl : ∀ cs : List ConstantInfo, ConstsRen cs cs
   | _ :: cs => .cons (.inl rfl) (constsRen_refl cs)
 
 theorem RenRel.refl (κ : Prop) (L₀ : List ConstantInfo) (E : Env) : RenRel κ L₀ E E E where
-  ren := ⟨constsRen_refl _, rfl⟩
+  ren := ⟨constsRen_refl _, rfl, rfl⟩
   mem := fun c' hc' => ⟨c', hc', .inl ⟨rfl, rfl⟩⟩
   stE := fun _ _ => ⟨rfl, rfl⟩
   keep := fun _ n ci ci' h h' _ => by
@@ -68,23 +68,23 @@ theorem RenRel.cons {κ : Prop} {L₀ : List ConstantInfo} {E env env' : Env} (R
     (hc : PinCopy p (pinnedInfoAt b p.name)) (hc' : PinCopy p' (pinnedInfoAt b p.name))
     (hk : κ → (∀ cv mI rP isK rules, p ≠ .recInfo cv mI rP isK rules) → p' = p)
     (hL : p ∈ L₀) (hf : env.find? p.name = none) :
-    RenRel κ L₀ E ⟨p :: env.consts, env.tables⟩ ⟨p' :: env'.consts, env'.tables⟩ := by
+    RenRel κ L₀ E ⟨p :: env.consts, env.tables, env.natUncert⟩ ⟨p' :: env'.consts, env'.tables, env'.natUncert⟩ := by
   have hnm : p'.name = p.name := by rw [hc'.name, pinnedInfoAt_name b hres]
   have hf' : env'.find? p.name = none := by
     have := R.ren.isSome p.name
     rw [hf] at this
     exact Option.isNone_iff_eq_none.mp (by simpa using this)
-  have hp1 : (⟨p :: env.consts, env.tables⟩ : Env).find? p.name = some p :=
+  have hp1 : (⟨p :: env.consts, env.tables, env.natUncert⟩ : Env).find? p.name = some p :=
     Env.find?_cons_self _ _
-  have hp2 : (⟨p' :: env'.consts, env'.tables⟩ : Env).find? p.name = some p' := by
+  have hp2 : (⟨p' :: env'.consts, env'.tables, env'.natUncert⟩ : Env).find? p.name = some p' := by
     rw [← hnm]; exact Env.find?_cons_self _ _
   have hne1 : ∀ {n}, p.name ≠ n →
-      (⟨p :: env.consts, env.tables⟩ : Env).find? n = env.find? n := fun hne => by
+      (⟨p :: env.consts, env.tables, env.natUncert⟩ : Env).find? n = env.find? n := fun hne => by
     rw [Env.find?_cons, ite_eq_right hne]
   have hne2 : ∀ {n}, p.name ≠ n →
-      (⟨p' :: env'.consts, env'.tables⟩ : Env).find? n = env'.find? n := fun hne => by
+      (⟨p' :: env'.consts, env'.tables, env'.natUncert⟩ : Env).find? n = env'.find? n := fun hne => by
     rw [Env.find?_cons, hnm, ite_eq_right hne]
-  refine ⟨⟨.cons (.inr ⟨hres, b, hc, hc'⟩) R.ren.consts, R.ren.tables⟩, fun c' hm => ?_, fun n hn => ?_,
+  refine ⟨⟨.cons (.inr ⟨hres, b, hc, hc'⟩) R.ren.consts, R.ren.tables, R.ren.natUncert⟩, fun c' hm => ?_, fun n hn => ?_,
     fun hκ n ci ci' h1 h2 hnr => ?_, fun n ci h1 hn => ?_⟩
   · rcases List.mem_cons.mp hm with rfl | hm'
     · exact ⟨p, List.mem_cons_self, .inr ⟨hp1, hp2, hres, b, hc, hc'⟩⟩

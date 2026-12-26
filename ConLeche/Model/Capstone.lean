@@ -73,16 +73,22 @@ theorem rulesInputsS_of (m : EnvModel V env) (hoff : OffBase env m.M) (φ : Name
     Rules.RulesInputs m φ where
   nat_kinds := m.laws.basis_pinned.natKinds
   nat_op := by
-    intro c wa wb r n₁ n₂ hc h₁ h₂ hr σ hg hne
+    intro c wa wb r n₁ n₂ hc hunc h₁ h₂ hr σ hg hne
+    have hunc' : c ∉ env.natUncert := fun hm => by
+      simp only [ConLeche.Env.isNatUncert] at hunc
+      rw [List.contains_iff_mem.mpr hm] at hunc; exact nomatch hunc
     cases hs : (env.find? c).isSome with
-    | true => exact natOpRowS_of m φ hc hs h₁ h₂ hr hg
+    | true => exact natOpRowS_of m φ hc hs hunc' h₁ h₂ hr hg
     | false =>
       have hpt := hoff.pt (n := c) (Option.not_isSome_iff_eq_none.mp (by simp [hs])) []
       exact absurd (by simp only [eval_app, eval_const, List.map_nil, hpt, app_pt]) hne
   nat_op_head := by
-    intro c hc hne
+    intro c hc hunc hne
+    have hunc' : c ∉ env.natUncert := fun hm => by
+      simp only [ConLeche.Env.isNatUncert] at hunc
+      rw [List.contains_iff_mem.mpr hm] at hunc; exact nomatch hunc
     cases hs : (env.find? c).isSome with
-    | true => exact natOpHeadS_of m hc hs
+    | true => exact natOpHeadS_of m hc hs hunc'
     | false =>
       exact absurd (hoff.pt (n := c) (Option.not_isSome_iff_eq_none.mp (by simp [hs])) []) hne
   byte_op := byteOpRowS_of m hoff

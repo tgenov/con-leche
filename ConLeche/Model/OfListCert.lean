@@ -1185,7 +1185,10 @@ theorem charOfNatLawS_install (m : EnvModel V env) (hoff : OffBase env m.M)
   obtain ⟨⟨hCt, hTw⟩, -, hgN⟩ := hgE
   unfold ConLeche.charOfNatEnvGuard at hgN
   simp only [Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at hgN
-  obtain ⟨hs, hBle, hEq, hBo, -⟩ := hgN
+  obtain ⟨hs, ⟨hBle, hBleU⟩, ⟨hEq, -⟩, ⟨hBo, -⟩, -⟩ := hgN
+  have hBleN : ConLeche.natBleName ∉ env.natUncert := fun hm => by
+    simp only [ConLeche.Env.isNatUncert, Bool.not_eq_true'] at hBleU
+    rw [List.contains_iff_mem.mpr hm] at hBleU; exact nomatch hBleU
   -- the gate record
   obtain ⟨cvN, vN, hiN, hfN⟩ : ∃ cvN vN hiN, (env.consC (defnC cv value hint)).find?
       ConLeche.charOfNatName = some (.defnInfo cvN vN hiN) := by
@@ -1204,7 +1207,7 @@ theorem charOfNatLawS_install (m : EnvModel V env) (hoff : OffBase env m.M)
   obtain ⟨ciB, hfB⟩ := Option.isSome_iff_exists.mp hBle
   have hc : ConLeche.natBleName ∈ ConLeche.natOpNames ∨
       ConLeche.natBleName ∈ ConLeche.natDivModNames := .inl (by decide)
-  obtain ⟨-, hpins⟩ := natOpGuardS m hc hfB
+  obtain ⟨-, hpins⟩ := natOpGuardS m hc (fun _ => hBleN) hfB
   obtain ⟨_, hfc, hlpc⟩ := ConLeche.natOpDepsOk_inv hpins _ (ConLeche.mem_natOpDeps_self hc)
   rw [hfB] at hfc
   obtain rfl := Option.some.inj hfc
@@ -1228,7 +1231,7 @@ theorem charOfNatLawS_install (m : EnvModel V env) (hoff : OffBase env m.M)
             have h := (m.const_ty _ ciBo hfBo [] (by rw [hlpBo]; rfl)).2
             rw [htyBo] at h
             simpa [Level.eval] using h
-          ble := natOpS_ble m.laws.nat_ops m.laws.nat_heads hfB
+          ble := natOpS_ble m.laws.nat_ops m.laws.nat_heads hBleN hfB
           eqLaw := fun A a b hA ha hb => m.laws.eq_law ciE _ hfE hlE 1 A a b hA ha hb }
       natU := by
         have h := (m.const_ty _ _ hfNat [] (by simp [ConstantInfo.toConstantVal, hlpNat])).2

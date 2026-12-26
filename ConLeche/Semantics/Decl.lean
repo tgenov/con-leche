@@ -38,7 +38,7 @@ def BasisInstallRun (env : Env) : List ConstantInfo → Env → Prop
   | [], env₂ => env₂ = env
   | ci :: rest, env₂ =>
     (env.find? ci.name).isNone = true ∧
-    BasisInstallRun ⟨ci :: env.consts, env.tables⟩ rest env₂
+    BasisInstallRun ⟨ci :: env.consts, env.tables, env.natUncert⟩ rest env₂
 
 /-- A quotient record: the comparison with its slot's pin, the slots it
 needs stored, the agreement of `Quot.sound`'s form with the stored `Quot`'s, and the slot's
@@ -47,6 +47,6 @@ def DeclQuotRun (env : Env) (k : QuotKind) (cv : ConstantVal) (env₂ : Env) : P
   quotPinHit k cv = true ∧ quotPredsOk env.find? k = true ∧
     quotFormOk env.find? k cv = true ∧
     (env.find? (quotAt k cv).name).isNone = true ∧
-    env₂ = ⟨quotAt k cv :: env.consts, env.tables⟩
+    env₂ = ⟨quotAt k cv :: env.consts, env.tables, env.natUncert⟩
 
 end ConLeche.Semantics

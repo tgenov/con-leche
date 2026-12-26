@@ -9,7 +9,7 @@ public import ConLeche.Semantics.Decl
 
 Each record carries **guards and runs** only — `Bool` side conditions
 on stored data, `inferTypeCore`/`isDefEqCore`/`ensureSortCore`
-verdicts, and the `env₂ = ⟨… :: env.consts, env.tables⟩` shapes.  It is
+verdicts, and the `env₂ = ⟨… :: env.consts, env.tables, env.natUncert⟩` shapes.  It is
 **valuation-free**: no `cval` parameter, no `denote`, no `Infer`, no
 `DefEq`, no `V`.
 
@@ -164,15 +164,17 @@ def DeclDefnRun (env : Env)
   ∃ type' value',
     ConstantValRun env cv type' ∧
     ValueFrontRun env cv value type' value' ∧
-    env₂ = ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint ::
-      env.consts, env.tables⟩ ∧
-    (natOpNames.contains cv.name = true →
-      natOpGuard env₂ cv.name = true ∧
-      natOpStoredOk env₂ cv.name = true ∧
-      EqsRun env 2
-        ((natOpEquations 0 cv.name).map fun eq =>
-          (Expr.substConst0 cv.name value' eq.1,
-           Expr.substConst0 cv.name value' eq.2))) ∧
+    let base : Env := ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint ::
+      env.consts, env.tables, env.natUncert⟩
+    ((env₂ = base ∧
+      (natOpNames.contains cv.name = true →
+        natOpGuard env₂ cv.name = true ∧
+        natOpStoredOk env₂ cv.name = true ∧
+        EqsRun env 2
+          ((natOpEquations 0 cv.name).map fun eq =>
+            (Expr.substConst0 cv.name value' eq.1,
+             Expr.substConst0 cv.name value' eq.2)))) ∨
+     (natOpNames.contains cv.name = true ∧ env₂ = base.markNatUncert cv.name)) ∧
     (byteOpNames.contains cv.name = true →
       byteOpGuard env₂ cv.name = true ∧
       byteOpStoredOk env₂ cv.name = true ∧
@@ -199,7 +201,7 @@ def DeclThmRun (env : Env)
     -- stored by statement only: the constant carries no value (the
     -- checked `value'` is the realizability witness, not stored)
     env₂ = ⟨.thmInfo ⟨cv.name, cv.levelParams, type'⟩ ::
-      env.consts, env.tables⟩
+      env.consts, env.tables, env.natUncert⟩
 
 /-- **A type the checker finds to be a proposition**: its inferred type
 reduces to a sort whose level is zero (the prop row of `DeclThmRun`).  A definition or opaque constant whose type passes it gets the
@@ -216,7 +218,7 @@ def DeclOpaqueRun (env : Env)
   ∃ type' value',
     ConstantValRun env cv type' ∧
     ValueFrontRun env cv value type' value' ∧
-    env₂ = ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables⟩ ∧
+    env₂ = ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables, env.natUncert⟩ ∧
     (reduceOpNames.contains cv.name = true →
       ReducePinRun env env₂ cv.name value)
 
@@ -233,12 +235,12 @@ def DeclAxiomRun (env : Env)
     ConstantValRun env cv type' ∧
     (let cv : ConstantVal := ⟨cv.name, cv.levelParams, type'⟩
      (stdAxiomOk env cv = true ∧
-        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables⟩) ∨
+        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩) ∨
      (cv.name = trustCompilerName ∧ trustCompilerOk env cv = true ∧
-        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables⟩) ∨
+        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩) ∨
      ((cv.name = ofReduceNatName ∨ cv.name = ofReduceBoolName) ∧
         ofReduceAxOk env cv = true ∧
-        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables⟩) ∨
+        env₂ = ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩) ∨
      (stdAxiomOk env cv = false ∧
         cv.name ≠ trustCompilerName ∧
         cv.name ≠ ofReduceNatName ∧ cv.name ≠ ofReduceBoolName ∧

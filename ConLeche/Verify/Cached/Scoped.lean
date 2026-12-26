@@ -78,11 +78,13 @@ theorem find?_isSome_of_sub {E E₂ : Env} (h : ∀ c ∈ E.consts, c ∈ E₂.c
 /-- What a constant reads stays stored as the environment grows. -/
 theorem EntryScoped.mono {E E₂ : Env} {c : ConstantInfo}
     (hf : ∀ n, (E.find? n).isSome = true → (E₂.find? n).isSome = true)
+    (hu : ∀ n, n ∈ E.natUncert → n ∈ E₂.natUncert := by intro _ h; exact h)
     (h : EntryScoped E c) : EntryScoped E₂ c := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   have hr := fun {e : Expr} (he : e.constsResolve E = true) => Expr.constsResolve_of_find hf he
   refine ⟨hr h1, fun cv v hh he => hr (h2 cv v hh he), fun cv mI rP isK rules he r hrr => ?_,
-    fun cv caps he m hm => hf _ (h4 cv caps he m hm), fun d hd => hf _ (h5 d hd)⟩
+    fun cv caps he m hm => hf _ (h4 cv caps he m hm),
+    fun hunc d hd => hf _ (h5 (fun hmem hm => hunc hmem (hu _ hm)) d hd)⟩
   obtain ⟨a, b, c'⟩ := h3 cv mI rP isK rules he r hrr
   exact ⟨hr a, hf _ b, fun lvls ps hfire q hq => hr (c' lvls ps hfire q hq)⟩
 
@@ -96,7 +98,7 @@ theorem entryScoped_of {E : Env} {c : ConstantInfo} (hwf : EnvWF E) (hc : c ∈ 
     EntryScoped E c := by
   obtain ⟨-, -, h3, -, h5, h6⟩ := hwf.consts c hc
   refine ⟨h3, fun cv v hh he => (h5 cv v hh he).2.2.1, fun cv mI rP isK rules he r hr => ?_,
-    hall, hfp⟩
+    hall, fun _ => hfp⟩
   obtain ⟨-, -, hrr, -, hn⟩ := h6 cv mI rP isK rules he r hr
   exact ⟨hrr, hctor cv mI rP isK rules he r hr,
     fun lvls ps hf q hq => ((hn lvls ps hf).2.2.1 q hq).2.2.1⟩
@@ -106,7 +108,8 @@ theorem Scoped.extend {E E₂ : Env} (hS : Scoped E) (hwf : EnvWF E₂)
     {new : List ConstantInfo} {newQ : List ProjTable}
     (hc : E₂.consts = new ++ E.consts) (ht : E₂.tables = newQ ++ E.tables)
     (hnew : ∀ c ∈ new, EntryScoped E₂ c)
-    (hnewQ : ∀ t ∈ newQ, (E₂.find? t.ctor).isSome = true) : Scoped E₂ := by
+    (hnewQ : ∀ t ∈ newQ, (E₂.find? t.ctor).isSome = true)
+    (hu : ∀ n, n ∈ E.natUncert → n ∈ E₂.natUncert := by intro _ h; exact h) : Scoped E₂ := by
   have hsub : ∀ c ∈ E.consts, c ∈ E₂.consts := fun c h => by
     rw [hc]; exact List.mem_append_right _ h
   have hf : ∀ n, (E.find? n).isSome = true → (E₂.find? n).isSome = true :=
@@ -115,7 +118,7 @@ theorem Scoped.extend {E E₂ : Env} (hS : Scoped E) (hwf : EnvWF E₂)
   · rw [hc] at h
     rcases List.mem_append.mp h with h | h
     · exact hnew c h
-    · exact EntryScoped.mono hf (hS.1 c h)
+    · exact EntryScoped.mono hf hu (hS.1 c h)
   · have h' := h
     rw [ht] at h'
     rcases List.mem_append.mp h' with h' | h'
@@ -128,21 +131,21 @@ theorem Scoped.extend {E E₂ : Env} (hS : Scoped E) (hwf : EnvWF E₂)
 
 /-- One constant consed. -/
 theorem Scoped.cons {E : Env} {c : ConstantInfo} (hS : Scoped E)
-    (hwf : EnvWF ⟨c :: E.consts, E.tables⟩) (hc : EntryScoped ⟨c :: E.consts, E.tables⟩ c) :
-    Scoped ⟨c :: E.consts, E.tables⟩ :=
+    (hwf : EnvWF ⟨c :: E.consts, E.tables, E.natUncert⟩) (hc : EntryScoped ⟨c :: E.consts, E.tables, E.natUncert⟩ c) :
+    Scoped ⟨c :: E.consts, E.tables, E.natUncert⟩ :=
   hS.extend hwf (new := [c]) (newQ := []) rfl rfl
     (fun c' h => by rw [List.mem_singleton.mp h]; exact hc) (fun _ h => nomatch h)
 
 /-- One constant consed, from its own facts. -/
 theorem Scoped.cons_of {E : Env} {c : ConstantInfo} (hS : Scoped E)
-    (hwf : EnvWF ⟨c :: E.consts, E.tables⟩)
+    (hwf : EnvWF ⟨c :: E.consts, E.tables, E.natUncert⟩)
     (hctor : ∀ cv mI rP isK rules, c = .recInfo cv mI rP isK rules → ∀ r ∈ rules,
-      (Env.find? ⟨c :: E.consts, E.tables⟩ r.ctor).isSome = true)
+      (Env.find? ⟨c :: E.consts, E.tables, E.natUncert⟩ r.ctor).isSome = true)
     (hall : ∀ cv caps, c = .indInfo cv caps → ∀ m ∈ caps.all,
-      (Env.find? ⟨c :: E.consts, E.tables⟩ m).isSome = true)
+      (Env.find? ⟨c :: E.consts, E.tables, E.natUncert⟩ m).isSome = true)
     (hfp : ∀ d ∈ pinFootprint c.toConstantVal.name,
-      (Env.find? ⟨c :: E.consts, E.tables⟩ d).isSome = true) :
-    Scoped ⟨c :: E.consts, E.tables⟩ :=
+      (Env.find? ⟨c :: E.consts, E.tables, E.natUncert⟩ d).isSome = true) :
+    Scoped ⟨c :: E.consts, E.tables, E.natUncert⟩ :=
   hS.cons hwf (entryScoped_of hwf List.mem_cons_self hctor hall hfp)
 
 /-! ## The footprint of a pinned name -/
@@ -289,7 +292,7 @@ theorem Scoped.strFootprint_stored {E : Env} (hS : Scoped E) (htab : strTableOk 
   have he := (hS.1 ciS (Env.find?_mem hciS)).2.2.2.2
   rw [show ciS.toConstantVal.name = stringName from Env.find?_name hciS,
     show pinFootprint stringName = strFootprint by decide] at he
-  exact he
+  exact he (fun h => absurd h (by decide))
 
 /-- **A certificate of the old string-literal rule stores its footprint** (task #662): what its
 check needed (`ofListEnvOk`) was stored before it, and at `String.ofList` `String` was, whose own
@@ -313,8 +316,9 @@ theorem ofListEnvOk_footprint {E E₂ : Env}
   simp only [Bool.and_eq_true] at hT
   obtain ⟨⟨⟨hT1, hT2⟩, hT3⟩, hT4⟩ := hT
   have hall : ∀ {l : List Name} {n : Name},
-      l.all (fun n => (E.find? n).isSome) = true → n ∈ l → (E.find? n).isSome = true :=
-    fun hl hn => by simpa using List.all_eq_true.mp hl _ hn
+      l.all (fun n => (E.find? n).isSome && !E.isNatUncert n) = true → n ∈ l →
+      (E.find? n).isSome = true :=
+    fun hl hn => (Bool.and_eq_true _ _ |>.mp (List.all_eq_true.mp hl _ hn)).1
   have hnat : natLitSupported E = true → ∀ n ∈ [natName, natZeroName, natSuccName],
       (E.find? n).isSome = true := by
     intro hl n hn
@@ -496,7 +500,7 @@ theorem declQuotRun_scoped {env env₂ : Env} {k : QuotKind} {cv : ConstantVal}
   obtain ⟨-, hp, -, -, rfl⟩ := h
   -- `Quot.lift`'s and `Quot.ind`'s rules fire at `Quot.mk`, stored before them
   have hM : (k = .lift ∨ k = .ind) →
-      (Env.find? ⟨quotAt k cv :: env.consts, env.tables⟩ quotMkName).isSome = true := by
+      (Env.find? ⟨quotAt k cv :: env.consts, env.tables, env.natUncert⟩ quotMkName).isSome = true := by
     intro hk
     have hm : (env.find? quotMkName).isSome = true := by
       rcases hk with rfl | rfl <;>
@@ -535,36 +539,46 @@ theorem declDefn_scoped {env env₂ : Env} {cv : ConstantVal} {value : Expr}
     {hint : ReducibilityHint} (hS : Scoped env) (hwf : EnvWF env₂)
     (hccv : checkConstantVal (pureOps .verified) env cv true = .ok ())
     (h : DeclDefnRun env cv value hint env₂) (hns : cv.name ≠ stringName) : Scoped env₂ := by
-  obtain ⟨type', value', -, -, rfl, hnat, hbyte, hdm, hsl, hcn⟩ := h
-  refine hS.cons_of hwf (fun _ _ _ _ _ he => nomatch he) (fun _ _ he => nomatch he) ?_
-  show ∀ d ∈ pinFootprint cv.name, _
-  have hred := checkConstantVal_reduce_false hccv
-  cases hol : ofListGateNames.contains cv.name with
-  | true =>
-    intro d hd
-    refine find?_isSome_of_sub (fun c hc => List.mem_cons_of_mem _ hc)
-      (ofListEnvOk_footprint (E₂ := ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint ::
-        env.consts, env.tables⟩) (Scoped.strFootprint_stored hS) ?_ hol d hd)
-    have hm := hol
-    simp only [ofListGateNames, List.contains_cons, List.contains_nil, Bool.or_false,
-      Bool.or_eq_true, beq_iff_eq] at hm
-    rcases hm with hm | hm
-    · exact hm ▸ (hsl hm).1
-    · exact hm ▸ (hcn hm).1
-  | false =>
-  cases hb : byteOpNames.contains cv.name with
-  | true => exact byteOpGuard_footprint (hbyte hb).1 hb
-  | false =>
-  cases hn : natOpNames.contains cv.name with
-  | true => exact natOpGuard_footprint hwf (hnat hn).1 hred hb hns hol
-  | false =>
-    cases hd : natDivModNames.contains cv.name with
+  obtain ⟨type', value', -, -, hnatB, hbyte, hdm, hsl, hcn⟩ := h
+  rcases hnatB with ⟨rfl, hnat⟩ | ⟨hno, rfl⟩
+  · refine hS.cons_of hwf (fun _ _ _ _ _ he => nomatch he) (fun _ _ he => nomatch he) ?_
+    show ∀ d ∈ pinFootprint cv.name, _
+    have hred := checkConstantVal_reduce_false hccv
+    cases hol : ofListGateNames.contains cv.name with
     | true =>
-      have hg := (hdm hd).1
-      simp only [divModEnvGuard, Bool.and_eq_true] at hg
-      exact natOpGuard_footprint hwf hg.1.1.1.1 hred hb hns hol
+      intro d hd
+      refine find?_isSome_of_sub (fun c hc => List.mem_cons_of_mem _ hc)
+        (ofListEnvOk_footprint (E₂ := ⟨.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint ::
+          env.consts, env.tables, env.natUncert⟩) (Scoped.strFootprint_stored hS) ?_ hol d hd)
+      have hm := hol
+      simp only [ofListGateNames, List.contains_cons, List.contains_nil, Bool.or_false,
+        Bool.or_eq_true, beq_iff_eq] at hm
+      rcases hm with hm | hm
+      · exact hm ▸ (hsl hm).1
+      · exact hm ▸ (hcn hm).1
     | false =>
-      exact footprint_of_nil (by simp only [natOpName, hn, hd, hb, hol, Bool.or_self]) hred hns
+    cases hb : byteOpNames.contains cv.name with
+    | true => exact byteOpGuard_footprint (hbyte hb).1 hb
+    | false =>
+    cases hn : natOpNames.contains cv.name with
+    | true => exact natOpGuard_footprint hwf (hnat hn).1 hred hb hns hol
+    | false =>
+      cases hd : natDivModNames.contains cv.name with
+      | true =>
+        have hg := (hdm hd).1
+        simp only [divModEnvGuard, Bool.and_eq_true] at hg
+        exact natOpGuard_footprint hwf hg.1.1.1.1 hred hb hns hol
+      | false =>
+        exact footprint_of_nil (by simp only [natOpName, hn, hd, hb, hol, Bool.or_self]) hred hns
+  · refine hS.extend hwf (new := [.defnInfo ⟨cv.name, cv.levelParams, type'⟩ value' hint])
+      (newQ := []) rfl rfl (fun c' hc' => ?_) (fun _ h => nomatch h)
+      (fun _ hm => List.mem_cons_of_mem _ hm)
+    rw [List.mem_singleton.mp hc']
+    obtain ⟨-, -, h3, -, h5, -⟩ := hwf.consts _ List.mem_cons_self
+    refine ⟨h3, fun cv' v hh he => (h5 cv' v hh he).2.2.1, ?_, ?_, ?_⟩
+    · intro _ _ _ _ _ he; exact nomatch he
+    · intro _ _ he; exact nomatch he
+    · intro hunc; exact absurd List.mem_cons_self (hunc (List.contains_iff_mem.mp hno))
 
 /-- **A theorem's record keeps the environment read-scoped.** -/
 theorem declThm_scoped {env env₂ : Env} {cv : ConstantVal} {value : Expr}
@@ -604,7 +618,7 @@ theorem declAxiom_scoped {env env₂ : Env} {cv : ConstantVal}
   rcases h with ⟨-, hq⟩ | ⟨hqs, type', hop, -, harm⟩
   · exact declQuotRun_scoped hS hwf hq
   have hfp := footprint_of_nil (E := env₂) hop (checkConstantVal_reduce_false (hccv hqs)) hns
-  have hax : env₂ = ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables⟩ →
+  have hax : env₂ = ⟨.axiomInfo ⟨cv.name, cv.levelParams, type'⟩ :: env.consts, env.tables, env.natUncert⟩ →
       Scoped env₂ := by
     rintro rfl
     exact hS.cons_of hwf (fun _ _ _ _ _ he => nomatch he) (fun _ _ he => nomatch he) hfp
@@ -842,9 +856,13 @@ theorem blockRun_scoped {env env₂ : Env} {block : List ConstantInfo} {p₀ : B
       (List.mem_append_right _ (List.mem_map_of_mem (f := fun x : ConstantVal × Nat =>
         ConstantInfo.indInfo x.1 (blockCapsAt p₁ x.2 isRec)) hk))
   -- the names off the pins
+  have hu₂ : env₂.natUncert = env.natUncert := by
+    rw [henv₂]
+    simp only [Env.pushDelta, consBlockRecsT_eq_infos, consBlockCtors_eq, henv₁,
+      consBlockInds_consts']
   have hchk := checkBlockInds_checked hInd
   refine hS.extend hwf (new := RI.reverse ++ CT.reverse ++ FM.reverse) (newQ := Q.reverse)
-    hc₂ ht₂ (fun c hc => ?_) (fun t ht => ?_)
+    hc₂ ht₂ (fun c hc => ?_) (fun t ht => ?_) (fun _ h => hu₂ ▸ h)
   · have hcm : c ∈ env₂.consts := by rw [hc₂]; exact List.mem_append_left _ hc
     simp only [List.mem_append, List.mem_reverse] at hc
     rcases hc with (hc | hc) | hc
@@ -962,15 +980,17 @@ theorem declStoresString_of_mem {d : Declaration} {ci : ConstantInfo}
 /-- **An accepted declaration keeps the environment read-scoped.** -/
 theorem checkDecl_scoped {env env₂ : Env} {d : Declaration} (henv : EnvWF env)
     (hS : Scoped env) (h : checkDecl .verified (pureOps .verified) pins env d = .ok env₂)
-    (hpush : env₂ = env.pushDelta (declConstants d) (declTables d))
+    (hpush : env₂.consts = (env.pushDelta (declConstants d) (declTables d)).consts ∧
+      env₂.tables = (env.pushDelta (declConstants d) (declTables d)).tables)
     (hfr : ∀ c ∈ declConstants d, env.find? c.name = none) :
     Scoped env₂ := by
   have hwf := checkDecl_envWF henv h
   obtain ⟨-, hR, hstrR⟩ := checkDeclRun_ofEnvFactsK h
   obtain ⟨hk, -⟩ := checkDecl_inv h
   have hkeep : ∀ n, (env.find? n).isSome = true → (env₂.find? n).isSome = true := fun n hn => by
-    rw [hpush]
-    unfold Env.pushDelta Env.find? at *
+    unfold Env.find? at *
+    rw [hpush.1]
+    unfold Env.pushDelta
     simp only [List.find?_isSome, List.mem_append, List.mem_reverse] at hn ⊢
     obtain ⟨c, hc, he⟩ := hn
     exact ⟨c, .inr hc, he⟩
@@ -1003,11 +1023,11 @@ theorem checkDecl_scoped {env env₂ : Env} {d : Declaration} (henv : EnvWF env)
       have hfp := (hS.1 c (Env.find?_mem hc)).2.2.2.2
       rw [show c.toConstantVal.name = stringName from Env.find?_name hc] at hfp
       intro x hx
-      exact hkeep _ (hfp x (by simp [pinFootprint, hx]))
+      exact hkeep _ (hfp (fun h => absurd h (by decide)) x (by simp [pinFootprint, hx]))
     | false =>
       obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp hS₂
-      rw [hpush] at hc
       have hm := Env.find?_mem hc
+      rw [hpush.1] at hm
       simp only [Env.pushDelta, List.mem_append, List.mem_reverse] at hm
       rcases hm with hm | hm
       · exact (hnew c hm (Env.find?_name hc)).2
@@ -1022,7 +1042,7 @@ theorem checkDecl_scoped {env env₂ : Env} {d : Declaration} (henv : EnvWF env)
     obtain ⟨e, hfp, -⟩ := strTableOk_inv hgate.1
     obtain ⟨tbl, ht, -, -⟩ := Env.findProj?_some hfp
     obtain ⟨htm, hsn, -⟩ := Env.findTable?_mem ht
-    rw [hpush, htb] at htm
+    rw [hpush.2, htb] at htm
     simp only [Env.pushDelta, List.reverse_nil, List.nil_append] at htm
     have hst := (henv.tables tbl htm).1
     rw [show tbl.structName = stringName by simpa using hsn, ← hcn, hfr c hc] at hst

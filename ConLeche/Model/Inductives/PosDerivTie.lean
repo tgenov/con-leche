@@ -51,7 +51,7 @@ open ConLeche
 /-! ## The constructors' cons, its constants (copies of `BlockCover`'s, which no longer builds) -/
 
 private theorem find?_append (new : List ConstantInfo) (env : Env) (n : Name) :
-    Env.find? ⟨new ++ env.consts, env.tables⟩ n = (new.find? (·.name == n)).or (env.find? n) := by
+    Env.find? ⟨new ++ env.consts, env.tables, env.natUncert⟩ n = (new.find? (·.name == n)).or (env.find? n) := by
   simp only [Env.find?, List.find?_append]
 
 private theorem consSumCtors_consts (nP : Nat) (T : Name) :
@@ -61,7 +61,7 @@ private theorem consSumCtors_consts (nP : Nat) (T : Name) :
   | [], _ => rfl
   | c :: cs, env => by
     rw [show ConLeche.consSumCtors nP T (c :: cs) env
-      = ConLeche.consSumCtors nP T cs ⟨.ctorInfo c.1 nP c.2 T :: env.consts, env.tables⟩ from rfl,
+      = ConLeche.consSumCtors nP T cs ⟨.ctorInfo c.1 nP c.2 T :: env.consts, env.tables, env.natUncert⟩ from rfl,
       consSumCtors_consts nP T cs]
     simp
 
@@ -273,7 +273,7 @@ theorem nestContainer_consBlockCtors {envI : Env} {nP : Nat}
     exact ⟨g, hg, a, ha, rfl⟩
   have hEq : ConLeche.consBlockCtors nP groups envI
       = ⟨(groups.flatMap fun g => g.2.map fun c =>
-          ConstantInfo.ctorInfo c.1 nP c.2 g.1).reverse ++ envI.consts, envI.tables⟩ :=
+          ConstantInfo.ctorInfo c.1 nP c.2 g.1).reverse ++ envI.consts, envI.tables, envI.natUncert⟩ :=
     by rw [← consBlockCtors_consts, ← consBlockCtors_tables]
   -- a lookup above the constructors: a new constructor (fresh below), or the old one
   have hlook : ∀ n, (ConLeche.consBlockCtors nP groups envI).find? n

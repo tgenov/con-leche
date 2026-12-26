@@ -25,7 +25,7 @@ variable (mode : CheckMode)
 def installBasisDecl (env : Env) (ci : ConstantInfo) : m Env := do
   unless (env.find? ci.name).isNone do
     throw (.invalid s!"duplicate declaration {ci.name}")
-  pure (⟨ci :: env.consts, env.tables⟩ : Env)
+  pure (⟨ci :: env.consts, env.tables, env.natUncert⟩ : Env)
 
 /-- Check a `def` declaration's value against its checked constant.
 The reducibility hint is stored untouched: it steers only the lazy
@@ -44,7 +44,7 @@ def checkDefnVal (ops : CheckerOps m) (env : Env) (cv : ConstantVal)
   let vtype ← ops.inferType env 0 value
   unless ← ops.isDefEq env 0 vtype cv.type do
     throw (.invalid s!"type mismatch in definition {cv.name}")
-  pure ⟨.defnInfo cv value hint :: env.consts, env.tables⟩
+  pure ⟨.defnInfo cv value hint :: env.consts, env.tables, env.natUncert⟩
 
 /-- Check a `theorem` declaration's value against its checked constant
 (whose type must additionally be a proposition).  **A theorem is
@@ -75,7 +75,7 @@ def checkThmVal (ops : CheckerOps m) (env : Env) (cv : ConstantVal)
   let vtype ← ops.inferType env 0 jv
   unless ← ops.isDefEq env 0 vtype cv.type do
     throw (.invalid s!"type mismatch in theorem {cv.name}")
-  pure ⟨.thmInfo cv :: env.consts, env.tables⟩
+  pure ⟨.thmInfo cv :: env.consts, env.tables, env.natUncert⟩
 
 /-- Check an `opaque` declaration's value against its checked
 constant: exactly the theorem check without the is-a-proposition
@@ -99,7 +99,7 @@ def checkOpaqueVal (ops : CheckerOps m) (env : Env) (cv : ConstantVal)
   let vtype ← ops.inferType env 0 value
   unless ← ops.isDefEq env 0 vtype cv.type do
     throw (.invalid s!"type mismatch in opaque {cv.name}")
-  pure ⟨.axiomInfo cv :: env.consts, env.tables⟩
+  pure ⟨.axiomInfo cv :: env.consts, env.tables, env.natUncert⟩
 /-- Certify a list of recurrence equations by the definitional-equality check
 `defeq` at depth `d` (the equations' variables are `fvar 0` … `fvar (d - 1)`: two for the
 structural `Nat` operations, three for the byte array operations). -/
@@ -502,7 +502,7 @@ Prop`. -/
 def strCertEnvGuard (env : Env) : Bool :=
   byteLitSupported env &&
   [natAddName, natDivName, natModName, natBleName, eqName, boolName, boolTrueName].all
-    (fun n => (env.find? n).isSome) &&
+    (fun n => (env.find? n).isSome && !env.isNatUncert n) &&
   (match env.find? listUtf8EncodeName with
    | some (.defnInfo cv _ _) => cv.levelParams.isEmpty
    | _ => false) &&
@@ -723,7 +723,8 @@ def checkOfListLoop (ops : CheckerOps m) (env : Env) (c : Name) (v : Expr) :
 projections: the `Nat` literal's support, `Nat.ble`, the pinned `Eq`, `Bool` and `Bool.true`. -/
 def charOfNatEnvGuard (env : Env) : Bool :=
   natLitSupported env &&
-    [natBleName, eqName, boolName, boolTrueName].all (fun n => (env.find? n).isSome)
+    [natBleName, eqName, boolName, boolTrueName].all
+      (fun n => (env.find? n).isSome && !env.isNatUncert n)
 
 /-- **What `c`'s certificates need** (`c` `String.ofList` or `Char.ofNat`), in the environment
 `env` before its definition and `env2` after: `Char : Type` and the code point's projections

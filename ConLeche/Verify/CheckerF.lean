@@ -176,7 +176,7 @@ theorem charTowerOkF_eq (env : Env) : charTowerOkF (mkFEnv env) = charTowerOk en
 theorem ofListEnvOkF_eq (env env2 : Env) (c : Name) :
     ofListEnvOkF (mkFEnv env) (mkFEnv env2) c = ofListEnvOk env env2 c := by
   simp only [ofListEnvOkF, ofListEnvOk, charOfNatEnvGuardF, charOfNatEnvGuard, charTowerOkF_eq,
-    strTableOkF_eq, strCertEnvGuardF_eq, natLitSupportedF_eq, mkFEnv_find?]
+    strTableOkF_eq, strCertEnvGuardF_eq, natLitSupportedF_eq, mkFEnv_find?] <;> rfl
 
 /-! ## Monadic mirrors (non-extending: plain program equalities) -/
 
@@ -320,7 +320,7 @@ it.  The monadic `_push` equations that consume it are stated at the
 executing monad, in `ConLeche/Verify/Cached/BridgeCSDecl.lean`. -/
 
 theorem push_mkFEnv (env : Env) (ci : ConstantInfo) :
-    (mkFEnv env).push ci = mkFEnv ⟨ci :: env.consts, env.tables⟩ :=
+    (mkFEnv env).push ci = mkFEnv ⟨ci :: env.consts, env.tables, env.natUncert⟩ :=
   FEnv.ext_parts rfl rfl rfl rfl rfl
 
 end ConLeche

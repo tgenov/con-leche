@@ -251,17 +251,16 @@ theorem harvestDefn (m : EnvModel V env) {cv : ConstantVal} {value : Expr}
     (hwf₂ : EnvWF env₂)
     (hnres : ConLeche.reservedBasisNames.contains cv.name = false)
     (hcl : ∀ φ : Name → Nat, HarvestClaims env m.M φ)
-    (hown : OwnedLaws (env.consC (defnC cv value hint))
+    (hown : OwnedLaws env₂
       (MWith m.M cv.name (valueLeaf m.M cv.levelParams value)))
-    (hlfp : ∀ D ∈ m.lfpBlocks, LfpOk (env.consC (defnC cv value hint))
+    (hlfp : ∀ D ∈ m.lfpBlocks, LfpOk env₂
       (MWith m.M cv.name (valueLeaf m.M cv.levelParams value)) D) :
-    env₂ = env.consC (defnC cv value hint) ∧
-    ∃ m' : EnvModel V (env.consC (defnC cv value hint)),
+    ∃ m' : EnvModel V env₂,
       m'.M = MWith m.M cv.name (valueLeaf m.M cv.levelParams value) ∧
       m'.lfpBlocks = m.lfpBlocks ∧
       (SemPropType m.M cv.levelParams cv.type →
         ∀ vals : List Nat, vals.length = cv.levelParams.length → m'.M cv.name vals = pt) := by
-  obtain ⟨type', value', hcv, hvfr, rfl, -, -⟩ := hR
+  obtain ⟨type', value', hcv, hvfr, heq2, -, -⟩ := hR
   obtain ⟨hfind, -, hlbt, hitf, hann, -, htr, ⟨stype, u, hst, hens⟩, -⟩ := hcv
   obtain ⟨hvlb, hvhf, hannv, -, hvr, ⟨vtype, hvrun, hvde⟩⟩ := hvfr
   subst hann; subst value'
@@ -276,7 +275,6 @@ theorem harvestDefn (m : EnvModel V env) {cv : ConstantVal} {value : Expr}
     have hTy : WellDenotedTy m.M (Level.assign cv.levelParams vals) σ₀ ρ₀ cv.type :=
       ⟨hT.1, IsTy_of_mem_univ hT.2⟩
     exact ⟨hTy, valueRow (hcl _) m.wf hvrun hvde hvhf hvlb hitf hlbt hTy⟩
-  refine ⟨rfl, ?_⟩
   have hag := agreeOn_MWith (M := m.M) (valueLeaf m.M cv.levelParams value) hfresh
   have hdef : Defn (MWith m.M cv.name (valueLeaf m.M cv.levelParams value))
       (defnC cv value hint) := by
@@ -287,15 +285,96 @@ theorem harvestDefn (m : EnvModel V env) {cv : ConstantVal} {value : Expr}
     exact ⟨by rw [show (defnC cv value hint).name = cv.name from rfl, MWith_self,
         ← eval_congr_M hag ρ₀ hvr]; rfl,
       (WD_congr_M hag ρ₀ hvr).mp hwd⟩
-  obtain ⟨m', hM, hL⟩ := harvestCons m (c₀ := defnC cv value hint) _ hfresh hwf₂ hnres
-    (fun _ _ _ _ _ h => nomatch h) (fun _ _ _ _ h => nomatch h)
-    (constTyS_of_rows m hfresh htr fun vals _ => ⟨(hrows vals).1, (hrows vals).2.2⟩)
-    hdef
-    (reduceOpsS_cons_fresh m.laws.reduce_ops hfresh hag (Or.inl fun _ h => nomatch h))
-    hown hlfp
-  refine ⟨m', hM, hL, fun hp vals hl => ?_⟩
-  rw [hM, show (defnC cv value hint).name = cv.name from rfl, MWith_self]
-  exact valueLeafS_pt (fun vals _ => (hrows vals).2.2) hp vals hl
+  have hty := constTyS_of_rows (c₀ := defnC cv value hint) m hfresh htr
+    fun vals _ => ⟨(hrows vals).1, (hrows vals).2.2⟩
+  have hred := reduceOpsS_cons_fresh (c₀ := defnC cv value hint) m.laws.reduce_ops hfresh hag
+    (Or.inl fun _ h => nomatch h)
+  have hbuild : ∀ (us : List Name) (hwfU : EnvWF ⟨defnC cv value hint :: env.consts, env.tables, us⟩)
+      (hownU : OwnedLaws ⟨defnC cv value hint :: env.consts, env.tables, us⟩
+        (MWith m.M cv.name (valueLeaf m.M cv.levelParams value)))
+      (hlfpU : ∀ D ∈ m.lfpBlocks, LfpOk ⟨defnC cv value hint :: env.consts, env.tables, us⟩
+        (MWith m.M cv.name (valueLeaf m.M cv.levelParams value)) D),
+      ∃ m' : EnvModel V ⟨defnC cv value hint :: env.consts, env.tables, us⟩,
+        m'.M = MWith m.M cv.name (valueLeaf m.M cv.levelParams value) ∧
+        m'.lfpBlocks = m.lfpBlocks ∧
+        (SemPropType m.M cv.levelParams cv.type →
+          ∀ vals : List Nat, vals.length = cv.levelParams.length → m'.M cv.name vals = pt) := by
+    intro us hwfU hownU hlfpU
+    let hcons : EnvModel V ⟨defnC cv value hint :: env.consts, env.tables, us⟩ :=
+      { wf := hwfU
+        M := MWith m.M cv.name (valueLeaf m.M cv.levelParams value)
+        const_ty := fun n ci hf vals hlen => by
+          rw [ConLeche.Env.find?_cons] at hf
+          by_cases hne : (defnC cv value hint).name = n
+          · rw [ite_eq_left hne] at hf
+            obtain rfl := Option.some.inj hf
+            subst hne
+            exact hty vals hlen
+          · rw [ite_eq_right hne] at hf
+            have hf' : env.find? n = some ci := hf
+            obtain ⟨-, -, hcr, -, -⟩ := m.wf.consts _ (ConLeche.Env.find?_mem hf')
+            obtain ⟨⟨hwd, hty'⟩, hmem⟩ := m.const_ty n ci hf' vals hlen
+            have hn : (env.find? n).isSome = true := by rw [hf']; rfl
+            refine ⟨⟨(WD_congr_M hag ρ₀ hcr).mp hwd, ?_⟩, ?_⟩
+            · rw [← eval_congr_M hag ρ₀ hcr]; exact hty'
+            · rw [← eval_congr_M hag ρ₀ hcr, ← hag n hn]; exact hmem
+        defn := fun n cv' val' hint' hf vals => by
+          rw [ConLeche.Env.find?_cons] at hf
+          by_cases hne : (defnC cv value hint).name = n
+          · rw [ite_eq_left hne] at hf
+            subst hne
+            exact hdef cv' val' hint' (Option.some.inj hf) vals
+          · rw [ite_eq_right hne] at hf
+            have hf' : env.find? n = some (.defnInfo cv' val' hint') := hf
+            obtain ⟨-, -, -, -, hd, -⟩ := m.wf.consts _ (ConLeche.Env.find?_mem hf')
+            obtain ⟨-, -, hcr, -⟩ := hd cv' val' hint' rfl
+            obtain ⟨heq, hwd⟩ := m.defn n cv' val' hint' hf' vals
+            have hn : (env.find? n).isSome = true := by rw [hf']; rfl
+            exact ⟨by rw [← hag n hn, heq, eval_congr_M hag ρ₀ hcr],
+              (WD_congr_M hag ρ₀ hcr).mp hwd⟩
+        ctor_arity := fun n cv' nP nF T hf vals hlen => by
+          rw [ConLeche.Env.find?_cons] at hf
+          by_cases hne : (defnC cv value hint).name = n
+          · rw [ite_eq_left hne] at hf
+            exact nomatch (Option.some.inj hf)
+          · rw [ite_eq_right hne] at hf
+            have hf' : env.find? n = some (.ctorInfo cv' nP nF T) := hf
+            have hn : (env.find? n).isSome = true := by rw [hf']; rfl
+            rw [← hag n hn]
+            exact m.ctor_arity n cv' nP nF T hf' vals hlen
+        laws :=
+          { proj_ok := ConLeche.Verify.ProjOkT.cons m.laws.proj_ok m.wf hfresh
+            rec_ctors := ConLeche.RecCtorsStored.cons m.laws.rec_ctors hfresh
+              fun _ _ _ _ _ h => nomatch h
+            nat_heads := natHeadsS_cons_offNat m.laws.nat_heads hag
+              (ne_of_not_reserved hnres (by decide)) (ne_of_not_reserved hnres (by decide))
+              (ne_of_not_reserved hnres (by decide))
+            nat_ops := hownU.nat_ops
+            div_mod := hownU.div_mod
+            byte_ops := hownU.byte_ops
+            str_law := by
+              have hstr := strLawS_ext (EnvExtS.consC (c₀ := defnC cv value hint) m.wf hfresh)
+                hag m.laws.str_law
+              exact hstr
+            str_of_list := hownU.str_of_list
+            char_of_nat := hownU.char_of_nat
+            eq_law := eqLawS_cons_fresh m.laws.eq_law hag (ne_of_not_reserved hnres (by decide))
+            rec_rules := hownU.rec_rules
+            reduce_ops := hred
+            tower_ok := hownU.tower_ok
+            basis_pinned := basisPinnedS_cons_fresh m.laws.basis_pinned m.laws.rec_ctors hfresh hag
+              fun h => by
+                change ConLeche.reservedBasisNames.contains cv.name = true at h
+                rw [hnres] at h; exact nomatch h }
+        lfpBlocks := m.lfpBlocks
+        lfp_ok := hlfpU }
+    refine ⟨hcons, rfl, rfl, fun hp vals hl => ?_⟩
+    show MWith m.M cv.name (valueLeaf m.M cv.levelParams value) cv.name vals = pt
+    rw [MWith_self]
+    exact valueLeafS_pt (fun vals _ => (hrows vals).2.2) hp vals hl
+  rcases heq2 with ⟨rfl, _⟩ | ⟨_, rfl⟩
+  · exact hbuild env.natUncert hwf₂ hown hlfp
+  · exact hbuild (cv.name :: env.natUncert) hwf₂ hown hlfp
 
 /-! ## The `theorem` harvest
 

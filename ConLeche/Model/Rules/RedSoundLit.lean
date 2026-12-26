@@ -57,7 +57,7 @@ theorem Red.natSucc_sound {env : Env} (m : EnvModel V env) (hin : RulesInputs m 
 /-- The binary row at the reduced arguments. -/
 theorem Red.natOp_sound {env : Env} (m : EnvModel V env) (hin : RulesInputs m φ) {d : Nat}
     {c : Name} {a wa b wb r : Expr} {n₁ n₂ : Nat}
-    (hc : c ∈ natBinOpNames)
+    (hc : c ∈ natBinOpNames) (hunc : env.isNatUncert c = false)
     (hwa : RedSem m.M φ d a wa) (hn₁ : ConLeche.rawNatLit? wa = some n₁)
     (hwb : RedSem m.M φ d b wb) (hn₂ : ConLeche.rawNatLit? wb = some n₂)
     (hr : ConLeche.natOpResult c n₁ n₂ = some r) :
@@ -83,7 +83,7 @@ theorem Red.natOp_sound {env : Env} (m : EnvModel V env) (hin : RulesInputs m φ
   have hne₁ : SetTheory.app (m.M c []) (eval m.M φ σ ρ₀ a) ≠ pt := fun h =>
     hne (by rw [h, app_pt])
   have hcne : m.M c [] ≠ pt := fun h => hne₁ (by rw [h, app_pt])
-  obtain ⟨hsup, b₁, b₂, X, hmem⟩ := hin.nat_op_head hc hcne
+  obtain ⟨hsup, b₁, b₂, X, hmem⟩ := hin.nat_op_head hc hunc hcne
   obtain ⟨-, -, hN⟩ := m.laws.nat_heads hsup
   obtain ⟨hgwa, hwaN⟩ := rawNatLit_facts (φ := φ) m.laws.nat_heads hsup hn₁ σ ρ₀
   obtain ⟨hgwb, hwbN⟩ := rawNatLit_facts (φ := φ) m.laws.nat_heads hsup hn₂ σ ρ₀
@@ -102,7 +102,7 @@ theorem Red.natOp_sound {env : Env} (m : EnvModel V env) (hin : RulesInputs m φ
     rw [WD_app, WD_app]
     simp only [eval_app, eval_const, List.map_nil, ← heqa, ← heqb]
     exact ⟨⟨by simp, hgwa, hap1⟩, hgwb, hap2⟩
-  obtain ⟨hgr, heqr⟩ := hin.nat_op hc hn₁ hn₂ hr σ hgsw (hev ▸ hne0)
+  obtain ⟨hgr, heqr⟩ := hin.nat_op hc hunc hn₁ hn₂ hr σ hgsw (hev ▸ hne0)
   exact ⟨hgr, hev.trans heqr⟩
 
 /-- **A string literal is its constructor form** (lean4#16917): `String.ofByteArray b"…"` applied

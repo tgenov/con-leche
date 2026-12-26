@@ -898,7 +898,7 @@ is what that leaves: an absent dependency would let a certificate pass
 over a name with nothing behind it. -/
 def natOpGuard (env : Env) (c : Name) : Bool :=
   natLitSupported env &&
-  (natOpDeps c).all (fun n => (env.find? n).isSome) &&
+  (natOpDeps c).all (fun n => (env.find? n).isSome && !env.isNatUncert n) &&
   (if c = natBeqName || c = natBleName || natDivModNames.contains c then
     (match env.find? boolTrueName with
       | some ci => ci.toConstantVal.levelParams.isEmpty &&

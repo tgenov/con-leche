@@ -86,7 +86,7 @@ regime, over the stored `Nat`, a type. -/
 and the pins kept, and every defining equation an equation of values at every two `Nat`
 values. -/
 @[expose] def NatOps (env : Env) (M : Name → List Nat → V) : Prop :=
-  ∀ c ∈ ConLeche.natOpNames, ∀ ci, env.find? c = some ci →
+  ∀ c ∈ ConLeche.natOpNames, c ∉ env.natUncert → ∀ ci, env.find? c = some ci →
     ConLeche.natOpGuard env c = true ∧
     (ConLeche.natOpDeps c).all (ConLeche.natOpPinnedOk env) = true ∧
     ∀ eq ∈ ConLeche.natOpEquations 0 c, ∀ (φ : Name → Nat) (x y : V),

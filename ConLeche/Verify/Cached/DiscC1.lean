@@ -498,6 +498,9 @@ theorem NatBinOp.ofName?_none {c : Name} (h : NatBinOp.ofName? c = none) :
   simp only [not_or]; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 grind_pattern [conleche_grind] NatBinOp.ofName?_none => NatBinOp.ofName? c
 
+private theorem mkFEnv_isNatUncert (env : Env) (c : Name) :
+    (mkFEnv env).env.isNatUncert c = env.isNatUncert c := rfl
+
 /-- `reduceNatI` simulates its pure original. -/
 theorem reduceNatC_spec (ih : SSimC mode eager env f) {d : Nat} {i : Expr} {s₀ : CState}
     (hs : CSOK mode eager env s₀) (hw : Expr.WScoped d i) :
@@ -505,7 +508,7 @@ theorem reduceNatC_spec (ih : SSimC mode eager env f) {d : Nat} {i : Expr} {s₀
     ⦃fun o s' => CSOK mode eager env s' ∧ reduceNat (pureFns mode eager env) env d i = .ok o ∧
       OptWS d o; ⊤⦄ := by
   sym only [conleche_grind, reduceNat_nested, reduceNat.eq_1, reduceNat.eq_2,
-      mkFEnv_natLit, rawNatLitC?_spec, nameIsC_eq, mkFEnv_byteLit] =>
+      mkFEnv_natLit, mkFEnv_isNatUncert, rawNatLitC?_spec, nameIsC_eq, mkFEnv_byteLit] =>
     vcgen [reduceNatI.eq_def, maxNatSizeM, ih.whnf_spec] <;> finish
 
 end Walks4

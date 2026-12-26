@@ -105,10 +105,10 @@ theorem justStep {JS : Solution} {Ef envS E : Env} (hJ : JS.idx = mkFEnv envS)
     {pd : Declaration} {cv : ConstantVal} (hj : justifiable pd = some cv)
     (hwhy : justifyWhy JS (mkFEnv E) cv = none) (hb : basisNamesOk pd = true)
     (hrun : ConstantValRun E cv cv.type)
-    (hwf₂ : EnvWF ⟨.axiomInfo cv :: E.consts, E.tables⟩)
+    (hwf₂ : EnvWF ⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩)
     (hEf : Ef.find? cv.name = some (.axiomInfo cv)) :
-    ∃ mp' : EnvModel V ⟨.axiomInfo cv :: E.consts, E.tables⟩, AgreeOn E mp.M mp'.M ∧
-      LfpCover mp' [] ∧ NatFacts ⟨.axiomInfo cv :: E.consts, E.tables⟩ ∧
+    ∃ mp' : EnvModel V ⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩, AgreeOn E mp.M mp'.M ∧
+      LfpCover mp' [] ∧ NatFacts ⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩ ∧
       (Shared JS Ef cv.name → mp'.M cv.name = mS.M cv.name) := by
   classical
   -- the record
@@ -188,7 +188,7 @@ theorem justStep {JS : Solution} {Ef envS E : Env} (hJ : JS.idx = mkFEnv envS)
       fun _ _ _ _ _ h => nomatch h)
     (consTransport.lfp m₀ hfresh hwf₂ (agreeOn_MWith _ hfresh))
   have hag' : AgreeOn E m₀.M mp'.M := by rw [hM']; exact agreeOn_MWith _ hfresh
-  have hnat : NatFacts (⟨.axiomInfo cv :: E.consts, E.tables⟩ : Env) := by
+  have hnat : NatFacts (⟨.axiomInfo cv :: E.consts, E.tables, E.natUncert⟩ : Env) := by
     refine hN.append (new := [.axiomInfo cv]) rfl fun c hc => ?_
     obtain rfl := List.mem_singleton.mp hc
     have hne : ∀ m, reservedBasisNames.contains m = true → cv.name ≠ m := fun m hm h => by

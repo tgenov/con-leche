@@ -78,6 +78,7 @@ structure Twin (fe₁ fe₂ : FEnv) : Prop where
   raw : fe₁.rawTable? = fe₂.rawTable?
   ovl₁ : fe₁.ovl = []
   ovl₂ : fe₂.ovl = []
+  natUncert : fe₁.env.natUncert = fe₂.env.natUncert
 
 /-- Twins answer every table lookup alike. -/
 theorem Twin.findTable {fe₁ fe₂ : FEnv} (h : Twin fe₁ fe₂) :
@@ -88,13 +89,13 @@ theorem Twin.findTable {fe₁ fe₂ : FEnv} (h : Twin fe₁ fe₂) :
 
 theorem Twin.push {fe₁ fe₂ : FEnv} (h : Twin fe₁ fe₂) (ci : ConstantInfo) :
     Twin (fe₁.push ci) (fe₂.push ci) := by
-  refine ⟨?_, h.raw, h.ovl₁, h.ovl₂⟩
+  refine ⟨?_, h.raw, h.ovl₁, h.ovl₂, h.natUncert⟩
   funext n
   rw [find?_push h.ovl₁, find?_push h.ovl₂, h.find]
 
 theorem Twin.pushTable {fe₁ fe₂ : FEnv} (h : Twin fe₁ fe₂) (t : ProjTable) :
     Twin (fe₁.pushTable t) (fe₂.pushTable t) := by
-  refine ⟨h.find, ?_, h.ovl₁, h.ovl₂⟩
+  refine ⟨h.find, ?_, h.ovl₁, h.ovl₂, h.natUncert⟩
   funext T
   rw [FEnv.rawTable?_pushTable, FEnv.rawTable?_pushTable, h.raw]
 
@@ -222,10 +223,11 @@ theorem checkDivModPinLoopF_congr (h : EnvFree ops) {fe₁ fe₂ : FEnv}
 
 theorem checkDivModPinF_congr (h : EnvFree ops) {fe₁ fe₂ fe₁' fe₂' : FEnv}
     (hfe : fe₁.find? = fe₂.find?) (hfe' : fe₁'.find? = fe₂'.find?)
+    (hu' : fe₁'.env.natUncert = fe₂'.env.natUncert := by rfl)
     (pins : List NatOpPinSet) (c : Name) :
     checkDivModPinF ops pins fe₁ fe₁' c = checkDivModPinF ops pins fe₂ fe₂' c := by
   unfold checkDivModPinF
-  simp only [divModEnvGuardF_congr hfe', hfe', checkDivModPinLoopF_congr h hfe]
+  simp only [divModEnvGuardF_congr hfe' hu', hfe', checkDivModPinLoopF_congr h hfe]
 
 theorem byteOpTowerOkF_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
     (htb : fe₁.findTable? = fe₂.findTable?) : byteOpTowerOkF fe₁ = byteOpTowerOkF fe₂ := by
@@ -275,9 +277,10 @@ theorem checkStrCertLoopF_congr (h : EnvFree ops) {fe₁ fe₂ : FEnv} (hfe : fe
       checkStrCertsAtF_congr h hfe, checkStrCertLoopF_congr h hfe rest]
 
 theorem checkStrCertPinF_congr (h : EnvFree ops) {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl)
     (pins : List NatOpPinSet) : checkStrCertPinF ops pins fe₁ = checkStrCertPinF ops pins fe₂ := by
-  unfold checkStrCertPinF strCertEnvGuardF byteLitSupportedF natLitSupportedF
-  simp only [hfe, checkStrCertLoopF_congr h hfe]
+  unfold checkStrCertPinF strCertEnvGuardF byteLitSupportedF natLitSupportedF Env.isNatUncert
+  simp only [hfe, hu, checkStrCertLoopF_congr h hfe]
 
 theorem teleCertGuardF_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?) (tys : List Expr)
     (concl proof : Expr) : teleCertGuardF fe₁ tys concl proof = teleCertGuardF fe₂ tys concl proof := by
@@ -320,18 +323,21 @@ theorem charTowerOkF_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?
   simp only [hfe, findProj?_congr hfe htb]
 
 theorem ofListEnvOkF_congr {fe₁ fe₂ fe₁' fe₂' : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (hfe' : fe₁'.find? = fe₂'.find?) (c : Name) :
+    (htb : fe₁.findTable? = fe₂.findTable?) (hfe' : fe₁'.find? = fe₂'.find?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (c : Name) :
     ofListEnvOkF fe₁ fe₁' c = ofListEnvOkF fe₂ fe₂' c := by
   unfold ofListEnvOkF charOfNatEnvGuardF strCertEnvGuardF byteLitSupportedF natLitSupportedF
-    strTableOkF
-  simp only [hfe, hfe', charTowerOkF_congr hfe htb, findProj?_congr hfe htb]
+    strTableOkF Env.isNatUncert
+  simp only [hfe, hfe', hu, charTowerOkF_congr hfe htb, findProj?_congr hfe htb]
 
 theorem checkOfListGateF_congr (h : EnvFree ops) {fe₁ fe₂ fe₁' fe₂' : FEnv}
     (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
-    (hfe' : fe₁'.find? = fe₂'.find?) (pins : List NatOpPinSet) (c : Name) :
+    (hfe' : fe₁'.find? = fe₂'.find?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl)
+    (pins : List NatOpPinSet) (c : Name) :
     checkOfListGateF ops pins fe₁ fe₁' c = checkOfListGateF ops pins fe₂ fe₂' c := by
   unfold checkOfListGateF
-  simp only [ofListEnvOkF_congr hfe htb hfe', hfe', h.isDefEq fe₁.env, h.isDefEq fe₂.env,
+  simp only [ofListEnvOkF_congr hfe htb hfe' hu, hfe', h.isDefEq fe₁.env, h.isDefEq fe₂.env,
     checkOfListLoopF_congr h hfe]
 
 theorem checkReducePinF_congr (h : EnvFree ops) {fe₁ fe₂ fe₁' fe₂' : FEnv}
@@ -449,36 +455,40 @@ variable {mode : CheckMode}
 
 theorem checkConstantValC_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
     (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl)
     (cv : ConstantVal) {a b c : Bool} :
     checkConstantValC mode fe₁ cv a b c = checkConstantValC mode fe₂ cv a b c := by
   unfold checkConstantValC
-  simp only [knotI_congr hfe htb, constsResolveFC_congr hfe, opSIxC_congr hfe htb, hfe,
+  simp only [knotI_congr hfe htb hu, constsResolveFC_congr hfe, opSIxC_congr hfe htb hu, hfe,
     FEnv.strLit_congr hfe]
 
 /-- A definition's value check reads its index only through `find?`. -/
 theorem checkDefnValCI_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (cv : ConstantVal)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (cv : ConstantVal)
     (value : Expr) (hint : ReducibilityHint) :
     checkDefnValCI mode fe₁ cv value hint = checkDefnValCI mode fe₂ cv value hint := by
   unfold checkDefnValCI
-  simp only [knotI_congr hfe htb, constsResolveFC_congr hfe, FEnv.strLit_congr hfe]
+  simp only [knotI_congr hfe htb hu, constsResolveFC_congr hfe, FEnv.strLit_congr hfe]
 
 /-- A theorem's value check reads its index only through `find?`. -/
 theorem checkThmValCI_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (cv : ConstantVal)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (cv : ConstantVal)
     (value : Expr) :
     checkThmValCI mode fe₁ cv value = checkThmValCI mode fe₂ cv value := by
   unfold checkThmValCI
-  simp only [knotI_congr hfe htb, opSIxC_congr hfe htb, constsResolveFC_congr hfe,
+  simp only [knotI_congr hfe htb hu, opSIxC_congr hfe htb hu, constsResolveFC_congr hfe,
     FEnv.strLit_congr hfe]
 
 /-- An opaque's value check reads its index only through `find?`. -/
 theorem checkOpaqueValCI_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (cv : ConstantVal)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (cv : ConstantVal)
     (value : Expr) :
     checkOpaqueValCI mode fe₁ cv value = checkOpaqueValCI mode fe₂ cv value := by
   unfold checkOpaqueValCI
-  simp only [knotI_congr hfe htb, constsResolveFC_congr hfe, FEnv.strLit_congr hfe]
+  simp only [knotI_congr hfe htb hu, constsResolveFC_congr hfe, FEnv.strLit_congr hfe]
 
 theorem installBasisDeclF_twin {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
     (ci : ConstantInfo) :
@@ -884,118 +894,130 @@ section CStages
 variable {mode : CheckMode} {fe₁ fe₂ : FEnv}
 
 theorem checkStructDomsAtC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (off : Nat) (fvs doms : Array Expr) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (off : Nat) (fvs doms : Array Expr) :
     ∀ j, checkStructDomsAtC mode fe₁ off fvs doms j = checkStructDomsAtC mode fe₂ off fvs doms j
   | 0 => rfl
   | j + 1 => by
-    have ih := checkStructDomsAtC_congr hfe htb off fvs doms j
+    have ih := checkStructDomsAtC_congr hfe htb hu off fvs doms j
     unfold checkStructDomsAtC
-    simp only [knotI_congr hfe htb]
+    simp only [knotI_congr hfe htb hu]
     rw [ih]
 
 theorem checkBlockDomsAtC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (off : Nat) (fvs doms : List Expr) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (off : Nat) (fvs doms : List Expr) :
     ∀ j, checkBlockDomsAtC mode fe₁ off fvs doms j = checkBlockDomsAtC mode fe₂ off fvs doms j
   | 0 => rfl
   | j + 1 => by
-    have ih := checkBlockDomsAtC_congr hfe htb off fvs doms j
+    have ih := checkBlockDomsAtC_congr hfe htb hu off fvs doms j
     unfold checkBlockDomsAtC
-    simp only [knotI_congr hfe htb]
+    simp only [knotI_congr hfe htb hu]
     rw [ih]
 
 theorem checkStructFieldSortsC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (isProp large : Bool) (sl : Level) (nP : Nat)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (isProp large : Bool) (sl : Level) (nP : Nat)
     (fvs : Array Expr) (idxArgs : List Expr) :
     ∀ j, checkStructFieldSortsC mode fe₁ isProp large sl nP fvs idxArgs j =
       checkStructFieldSortsC mode fe₂ isProp large sl nP fvs idxArgs j
   | 0 => rfl
   | j + 1 => by
-    have ih := checkStructFieldSortsC_congr hfe htb isProp large sl nP fvs idxArgs j
+    have ih := checkStructFieldSortsC_congr hfe htb hu isProp large sl nP fvs idxArgs j
     unfold checkStructFieldSortsC
-    simp only [knotI_congr hfe htb]
+    simp only [knotI_congr hfe htb hu]
     rw [ih]
 
 theorem checkStructFieldSortsIC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (isProp large : Bool) (sl : Level) (nP : Nat)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (isProp large : Bool) (sl : Level) (nP : Nat)
     (fvs idxArgs : List Expr) :
     ∀ j, checkStructFieldSortsIC mode fe₁ isProp large sl nP fvs idxArgs j =
       checkStructFieldSortsIC mode fe₂ isProp large sl nP fvs idxArgs j
   | 0 => rfl
   | j + 1 => by
-    have ih := checkStructFieldSortsIC_congr hfe htb isProp large sl nP fvs idxArgs j
+    have ih := checkStructFieldSortsIC_congr hfe htb hu isProp large sl nP fvs idxArgs j
     unfold checkStructFieldSortsIC
-    simp only [knotI_congr hfe htb]
+    simp only [knotI_congr hfe htb hu]
     rw [ih]
 
 theorem checkBlockTeleC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (nP : Nat) (ms : MemberShape) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (nP : Nat) (ms : MemberShape) :
     checkBlockTeleC mode fe₁ nP ms = checkBlockTeleC mode fe₂ nP ms := by
   unfold checkBlockTeleC
-  simp only [checkConstantValC_congr hfe htb]
+  simp only [checkConstantValC_congr hfe htb hu]
 
 theorem checkBlockTelesC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (nP : Nat) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (nP : Nat) :
     ∀ ms, checkBlockTelesC mode fe₁ nP ms = checkBlockTelesC mode fe₂ nP ms
   | [] => rfl
   | ms :: rest => by
-    have ih := checkBlockTelesC_congr hfe htb nP rest
+    have ih := checkBlockTelesC_congr hfe htb hu nP rest
     unfold checkBlockTelesC
-    simp only [checkBlockTeleC_congr hfe htb, ih]
+    simp only [checkBlockTeleC_congr hfe htb hu, ih]
 
 theorem checkBlockAgreeC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (nP : Nat) (cvTa0 : ConstantVal) (s0 : Level) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (nP : Nat) (cvTa0 : ConstantVal) (s0 : Level) :
     ∀ cvs, checkBlockAgreeC mode fe₁ nP cvTa0 s0 cvs = checkBlockAgreeC mode fe₂ nP cvTa0 s0 cvs
   | [] => rfl
   | (cvTa, sl) :: rest => by
-    have ih := checkBlockAgreeC_congr hfe htb nP cvTa0 s0 rest
+    have ih := checkBlockAgreeC_congr hfe htb hu nP cvTa0 s0 rest
     unfold checkBlockAgreeC
-    simp only [checkBlockDomsAtC_congr hfe htb, ih]
+    simp only [checkBlockDomsAtC_congr hfe htb hu, ih]
 
 theorem checkSumCtorC_congr {fe₀₁ fe₀₂ : FEnv} (hfe₀ : fe₀₁.find? = fe₀₂.find?)
-    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?) (T : Name)
+    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (T : Name)
     (lps : List Name) (nP nIdx : Nat) (resSort : Level) (isProp large : Bool)
     (cvC : ConstantVal) (nF : Nat) (cvTa : ConstantVal) :
     checkSumCtorC mode fe₀₁ fe₁ T lps nP nIdx resSort isProp large cvC nF cvTa =
       checkSumCtorC mode fe₀₂ fe₂ T lps nP nIdx resSort isProp large cvC nF cvTa := by
   unfold checkSumCtorC
-  simp only [checkConstantValC_congr hfe htb, checkStructDomsAtC_congr hfe htb,
-    constsResolveFC_congr hfe₀, checkStructFieldSortsC_congr hfe htb]
+  simp only [checkConstantValC_congr hfe htb hu, checkStructDomsAtC_congr hfe htb hu,
+    constsResolveFC_congr hfe₀, checkStructFieldSortsC_congr hfe htb hu]
 
 theorem checkSumCtorsC_congr {fe₀₁ fe₀₂ : FEnv} (hfe₀ : fe₀₁.find? = fe₀₂.find?)
-    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?) (T : Name)
+    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (T : Name)
     (lps : List Name) (nP nIdx : Nat) (resSort : Level) (isProp large : Bool)
     (cvTa : ConstantVal) :
     ∀ cs, checkSumCtorsC mode fe₀₁ fe₁ T lps nP nIdx resSort isProp large cvTa cs =
       checkSumCtorsC mode fe₀₂ fe₂ T lps nP nIdx resSort isProp large cvTa cs
   | [] => rfl
   | c :: cs => by
-    have ih := checkSumCtorsC_congr hfe₀ hfe htb T lps nP nIdx resSort isProp large cvTa cs
+    have ih := checkSumCtorsC_congr hfe₀ hfe htb hu T lps nP nIdx resSort isProp large cvTa cs
     unfold checkSumCtorsC
-    simp only [checkSumCtorC_congr hfe₀ hfe htb, ih]
+    simp only [checkSumCtorC_congr hfe₀ hfe htb hu, ih]
 
 theorem checkBlockCtorsC_congr {fe₀₁ fe₀₂ : FEnv} (hfe₀ : fe₀₁.find? = fe₀₂.find?)
-    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?) (p : BlockShape) :
+    (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (p : BlockShape) :
     ∀ xs, checkBlockCtorsC mode fe₀₁ fe₁ p xs = checkBlockCtorsC mode fe₀₂ fe₂ p xs
   | [] => rfl
   | ms :: rest => by
-    have ih := checkBlockCtorsC_congr hfe₀ hfe htb p rest
+    have ih := checkBlockCtorsC_congr hfe₀ hfe htb hu p rest
     unfold checkBlockCtorsC
-    simp only [checkSumCtorsC_congr hfe₀ hfe htb, ih]
+    simp only [checkSumCtorsC_congr hfe₀ hfe htb hu, ih]
 
 theorem checkBlockIdxSortsC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (p : BlockShape) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (p : BlockShape) :
     ∀ xs, checkBlockIdxSortsC mode fe₁ p xs = checkBlockIdxSortsC mode fe₂ p xs
   | [] => rfl
   | ms :: rest => by
-    have ih := checkBlockIdxSortsC_congr hfe htb p rest
+    have ih := checkBlockIdxSortsC_congr hfe htb hu p rest
     unfold checkBlockIdxSortsC
-    simp only [checkStructFieldSortsIC_congr hfe htb, ih]
+    simp only [checkStructFieldSortsIC_congr hfe htb hu, ih]
 
 theorem checkBlockBoundC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (p : BlockShape) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (p : BlockShape) :
     checkBlockBoundC mode fe₁ p = checkBlockBoundC mode fe₂ p := by
   unfold checkBlockBoundC
-  rw [checkBlockCtorsC_congr hfe hfe htb]
+  rw [checkBlockCtorsC_congr hfe hfe htb hu]
 
 end CStages
 
@@ -1155,13 +1177,13 @@ theorem genRecCheckC_twin {fe₁ fe₂ : FEnv} (ht : Twin fe₁ fe₂) (p : Bloc
     intro Ms' cvGs recCls g recOf
     have hR := classFeROvl_find?_twin ht p Ms' cvGs recCls
     have hRt := classFeROvl_findTable?_twin ht p Ms' cvGs recCls
-    rw [sharedOpsRuleR_congr mode hR hRt]
+    rw [sharedOpsRuleR_congr mode hR hRt ht.natUncert]
     exact classRecsRulesOk_twin (sharedOpsRuleR_envFree mode _)
       (funext (constsResolveF_congr hfe)) (funext (constsResolveF_congr hR)) g recOf cvGs recCls
   unfold genRecCheckC
   simp only [classStreamRecsC_eq, classesNfsC_eq, classesCtorsC_eq, classFormerTyC_eq,
     ClassGen.prefixBindersC_eq, classRecTysOkC_eq, classRecsRulesOkC_eq]
-  simp only [key, sharedOpsC_congr hfe ht.findTable,
+  simp only [key, sharedOpsC_congr hfe ht.findTable ht.natUncert,
     classStreamRecs_congr (sharedOpsC_envFree mode fe₂) hfe,
     classesNfs_env (sharedOpsC_envFree mode fe₂) fe₁.env,
     classesNfs_env (sharedOpsC_envFree mode fe₂) fe₂.env,
@@ -1211,13 +1233,14 @@ theorem consBlockIndsF_pushed (p₁ : BlockShape) (isRec : Bool) (formers : List
   exact ⟨L, [], hL, hL' fe₂⟩
 
 theorem checkBlockIndsC_twin {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (p : BlockShape)
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (p : BlockShape)
     (isRec : Bool) :
     RelRun (fun a₁ a₂ => PushedFrom fe₁ fe₂ a₁.1 a₂.1 ∧ a₁.2 = a₂.2)
       (checkBlockIndsC mode fe₁ p isRec) (checkBlockIndsC mode fe₂ p isRec) := by
   unfold checkBlockIndsC
-  simp only [checkBlockTeleC_congr hfe htb, checkBlockTelesC_congr hfe htb,
-    checkBlockAgreeC_congr hfe htb]
+  simp only [checkBlockTeleC_congr hfe htb hu, checkBlockTelesC_congr hfe htb hu,
+    checkBlockAgreeC_congr hfe htb hu]
   relrun
   all_goals exact RelRun.pure ⟨consBlockIndsF_pushed _ _ _ _ _ _, rfl⟩
 
@@ -1228,14 +1251,14 @@ theorem checkBlockPassS_twin {fe₁ fe₂ : FEnv} (ht : Twin fe₁ fe₂)
   unfold checkBlockPassS
   simp only [checkBlockClassesC_eq, blockNestCtxC_eq, checkBlockPositivityC_eq, nestSeedsC_eq,
     classSeedsC_eq]
-  refine RelRun.bind (checkBlockIndsC_twin ht.find ht.findTable p₀ isRec) ?_
+  refine RelRun.bind (checkBlockIndsC_twin ht.find ht.findTable ht.natUncert p₀ isRec) ?_
   rintro ⟨a₁, p₁⟩ ⟨a₂, p₁'⟩ ⟨⟨L, Q, rfl, rfl⟩, he⟩
   simp only at he
   subst he
   have htL := ht.pushDelta L Q
   have h := sharedOpsC_envFree mode (FEnv.pushDelta L Q fe₂)
-  simp only [sharedOpsC_congr htL.find htL.findTable,
-    checkBlockCtorsC_congr htL.find htL.find htL.findTable, htL.find,
+  simp only [sharedOpsC_congr htL.find htL.findTable htL.natUncert,
+    checkBlockCtorsC_congr htL.find htL.find htL.findTable htL.natUncert, htL.find,
     checkBlockClasses_congr h htL.find,
     checkBlockPositivity_env h (FEnv.pushDelta L Q fe₁).env,
     checkBlockPositivity_env h (FEnv.pushDelta L Q fe₂).env,
@@ -1282,38 +1305,40 @@ theorem checkBlockTailS_twin {fe₁ fe₂ : FEnv} (ht : Twin fe₁ fe₂)
       rw [findTable?_overlay_pushAll ht₂.ovl₁, findTable?_overlay_pushAll ht₂.ovl₂]
       exact (ht₂.pushAll X).findTable
     funext recs out
-    rw [sharedOpsC_congr hf htb]
+    rw [sharedOpsC_congr hf htb ht₂.natUncert]
     exact streamRecsCheck_twin (sharedOpsC_envFree mode _)
       (constsResolveF_congr hf) recs out
-  simp only [htL.findTable, checkBlockBoundC_congr htL.find htL.findTable,
-    checkBlockIdxSortsC_congr htL.find htL.findTable, genRecCheckC_twin ht₂, hO]
+  simp only [htL.findTable, checkBlockBoundC_congr htL.find htL.findTable htL.natUncert,
+    checkBlockIdxSortsC_congr htL.find htL.findTable htL.natUncert, genRecCheckC_twin ht₂, hO]
   rw [hL₂, hL₂, checkBlockTablesC_twin (htL.pushAll L₂)]
   relrun
   all_goals exact RelRun.of_eq
 
 /-- The reduced members read the index through its lookups alone. -/
 theorem reduceMemberS_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (nP : Nat) (ms : MemberShape) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (nP : Nat) (ms : MemberShape) :
     reduceMemberS mode fe₁ ms nP = reduceMemberS mode fe₂ ms nP := by
   have h := sharedOpsC_envFree mode fe₂
-  simp only [reduceMemberS, reducedFormerC_eq, reducedFormer, knotI_congr hfe htb,
-    sharedOpsC_congr hfe htb, checkConstantValC_congr hfe htb,
+  simp only [reduceMemberS, reducedFormerC_eq, reducedFormer, knotI_congr hfe htb hu,
+    sharedOpsC_congr hfe htb hu, checkConstantValC_congr hfe htb hu,
     whnfTelescope_env h fe₁.env, whnfTelescope_env h fe₂.env]
 
 theorem reduceMembersS_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (nP : Nat) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) (nP : Nat) :
     ∀ l, reduceMembersS mode fe₁ nP l = reduceMembersS mode fe₂ nP l
   | [] => rfl
   | ms :: rest => by
     unfold reduceMembersS
-    simp only [reduceMemberS_congr hfe htb, reduceMembersS_congr hfe htb nP rest]
+    simp only [reduceMemberS_congr hfe htb hu, reduceMembersS_congr hfe htb hu nP rest]
 
 theorem checkBlockKS_twin {fe₁ fe₂ : FEnv} (ht : Twin fe₁ fe₂)
     (block : List ConstantInfo) (p₀ : BlockShape) :
     RelRun (PushedFrom fe₁ fe₂) (checkBlockKS mode fe₁ block p₀)
       (checkBlockKS mode fe₂ block p₀) := by
   unfold checkBlockKS
-  rw [reduceMembersS_congr (mode := mode) ht.find ht.findTable]
+  rw [reduceMembersS_congr (mode := mode) ht.find ht.findTable ht.natUncert]
   relrun
   all_goals
     exact RelRun.bind (checkBlockPassS_twin ht _ _) fun _ _ hq =>
@@ -1363,44 +1388,44 @@ theorem checkDeclKindC_twin (pins : List NatOpPinSet) {fe₁ fe₂ : FEnv} (ht :
   cases pd with
   | defnDecl cv value hint =>
     unfold checkDeclKindC
-    simp only [checkConstantValC_congr hfe htb]
+    simp only [checkConstantValC_congr hfe htb ht.natUncert]
     refine RelRun.bind_same fun _ => ?_
     -- the same record on both sides, certified against overlays that answer as the twin pushes
     -- do, pushed last
-    rw [checkDefnValCI_congr hfe htb]
+    rw [checkDefnValCI_congr hfe htb ht.natUncert]
     refine RelRun.bind_same fun ci => ?_
     have hov : (fe₁.overlay [ci]).find? = (fe₂.overlay [ci]).find? := by
       rw [find?_overlay_push ht.ovl₁, find?_overlay_push ht.ovl₂]
       exact (ht.push ci).find
     have h := sharedOpsC_envFree mode fe₂
-    simp only [natOpGuardF_congr hov, natOpStoredOkF_congr hov,
+    simp only [natOpGuardF_congr hov ht.natUncert, natOpStoredOkF_congr hov,
       checkByteOpF_congr h (fe₁ := fe₁) (fe₂ := fe₂) hfe htb hov, hov,
-      sharedOpsC_congr hfe htb, certifyEqs_envFree h fe₁.env, certifyEqs_envFree h fe₂.env,
-      checkDivModPinC_eq, checkDivModPinF_congr h hfe hov, checkOfListGateC_eq,
-      checkOfListGateF_congr h hfe htb hov]
+      sharedOpsC_congr hfe htb ht.natUncert, certifyEqs_envFree h fe₁.env, certifyEqs_envFree h fe₂.env,
+      checkDivModPinC_eq, checkDivModPinF_congr h hfe hov ht.natUncert, checkOfListGateC_eq,
+      checkOfListGateF_congr h hfe htb hov ht.natUncert]
     relrun
     all_goals exact RelRun.pure (PushedFrom.push _ _ _)
   | thmDecl cv value =>
     unfold checkDeclKindC
-    simp only [checkConstantValC_congr hfe htb, checkThmValCI_congr hfe htb]
+    simp only [checkConstantValC_congr hfe htb ht.natUncert, checkThmValCI_congr hfe htb ht.natUncert]
     refine RelRun.bind_same fun _ => RelRun.bind_same fun ci => ?_
     exact RelRun.pure (PushedFrom.push _ _ _)
   | opaqueDecl cv value =>
     unfold checkDeclKindC
-    simp only [checkConstantValC_congr hfe htb]
+    simp only [checkConstantValC_congr hfe htb ht.natUncert]
     refine RelRun.bind_same fun _ => ?_
-    rw [checkOpaqueValCI_congr hfe htb]
+    rw [checkOpaqueValCI_congr hfe htb ht.natUncert]
     refine RelRun.bind_same fun ci => ?_
     have hov : (fe₁.overlay [ci]).find? = (fe₂.overlay [ci]).find? := by
       rw [find?_overlay_push ht.ovl₁, find?_overlay_push ht.ovl₂]
       exact (ht.push ci).find
     have h := sharedOpsC_envFree mode fe₂
-    simp only [sharedOpsC_congr hfe htb, checkReducePinC_eq, checkReducePinF_congr h hfe hov]
+    simp only [sharedOpsC_congr hfe htb ht.natUncert, checkReducePinC_eq, checkReducePinF_congr h hfe hov]
     relrun
     all_goals exact RelRun.pure (PushedFrom.push _ _ _)
   | axiomDecl cv =>
     unfold checkDeclKindC
-    simp only [checkConstantValC_congr hfe htb, stdAxiomOkF_congr hfe, trustCompilerOkF_congr hfe,
+    simp only [checkConstantValC_congr hfe htb ht.natUncert, stdAxiomOkF_congr hfe, trustCompilerOkF_congr hfe,
       ofReduceAxOkF_congr hfe]
     relrun
     all_goals first
@@ -1420,8 +1445,8 @@ theorem checkDeclC_twin (pins : List NatOpPinSet) {fe₁ fe₂ : FEnv} (ht : Twi
     (pd : Declaration) :
     RelRun (PushedFrom fe₁ fe₂) (checkDeclC mode pins fe₁ pd) (checkDeclC mode pins fe₂ pd) := by
   unfold checkDeclC strGateBeforeC strGateAfterF
-  simp only [checkStrCertPinC_eq, sharedOpsC_congr ht.find ht.findTable,
-    checkStrCertPinF_congr (sharedOpsC_envFree mode fe₂) ht.find]
+  simp only [checkStrCertPinC_eq, sharedOpsC_congr ht.find ht.findTable ht.natUncert,
+    checkStrCertPinF_congr (sharedOpsC_envFree mode fe₂) ht.find ht.natUncert]
   refine RelRun.bind_same fun _ => ?_
   refine RelRun.bind_push ht (checkDeclKindC_twin pins ht pd) fun L Q ht' => ?_
   have htab : strGateOkF (FEnv.pushDelta L Q fe₁) = strGateOkF (FEnv.pushDelta L Q fe₂) := by
@@ -1453,7 +1478,7 @@ theorem checkRecordC_twin (pins : List NatOpPinSet) (J : Option Solution) {fe₁
   unfold checkRecordC
   split
   · simp only [justifyWhy_congr _ ht.find ht.findTable,
-      checkConstantValC_congr ht.find ht.findTable]
+      checkConstantValC_congr ht.find ht.findTable ht.natUncert]
     relrun
     all_goals exact RelRun.pure ⟨[_], [], rfl, rfl⟩
   · exact checkDeclStepC_twin pins ht pd

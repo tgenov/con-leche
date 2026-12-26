@@ -37,7 +37,7 @@ The resulting monotonicity lemmas take a single hypothesis
 /-- The `Nat`-literal guard is monotone under a fresh install. -/
 theorem natLitSupported_cons {env : Env} {c₀ : ConstantInfo}
     (hfresh : env.find? c₀.name = none) (h : natLitSupported env = true) :
-    natLitSupported ⟨c₀ :: env.consts, env.tables⟩ = true := by
+    natLitSupported ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ = true := by
   simp only [natLitSupported, Bool.and_eq_true] at h ⊢
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   have i1 : (env.find? natName).isSome = true := by
@@ -53,7 +53,7 @@ theorem natLitSupported_cons {env : Env} {c₀ : ConstantInfo}
 /-- A stored constant's shape test is kept by a fresh install. -/
 theorem tyOk_cons {env : Env} {c₀ : ConstantInfo} {n : Name} {P : Option ConstantInfo → Bool}
     (hfresh : env.find? c₀.name = none) (hnone : P none = false) (h : P (env.find? n) = true) :
-    P (Env.find? ⟨c₀ :: env.consts, env.tables⟩ n) = true := by
+    P (Env.find? ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ n) = true := by
   have i : (env.find? n).isSome = true := by
     revert h; cases env.find? n <;> simp [hnone]
   rw [Env.find?_cons_of_isSome hfresh i]; exact h
@@ -61,7 +61,7 @@ theorem tyOk_cons {env : Env} {c₀ : ConstantInfo} {n : Name} {P : Option Const
 /-- The byte-array-literal guard is monotone under a fresh install. -/
 theorem byteLitSupported_cons {env : Env} {c₀ : ConstantInfo}
     (hfresh : env.find? c₀.name = none) (h : byteLitSupported env = true) :
-    byteLitSupported ⟨c₀ :: env.consts, env.tables⟩ = true := by
+    byteLitSupported ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ = true := by
   simp only [byteLitSupported, Bool.and_eq_true] at h ⊢
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
   exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨natLitSupported_cons hfresh h0, tyOk_cons hfresh rfl h1⟩,
@@ -72,7 +72,7 @@ theorem byteLitSupported_cons {env : Env} {c₀ : ConstantInfo}
 /-- The `String`-literal guard is monotone under a fresh install. -/
 theorem strLitSupported_cons {env : Env} {c₀ : ConstantInfo}
     (hfresh : env.find? c₀.name = none) (h : strLitSupported env = true) :
-    strLitSupported ⟨c₀ :: env.consts, env.tables⟩ = true := by
+    strLitSupported ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ = true := by
   simp only [strLitSupported, Bool.and_eq_true] at h ⊢
   obtain ⟨⟨h0, h1⟩, h2⟩ := h
   exact ⟨⟨byteLitSupported_cons hfresh h0, tyOk_cons hfresh rfl h1⟩, tyOk_cons hfresh rfl h2⟩
@@ -80,7 +80,7 @@ theorem strLitSupported_cons {env : Env} {c₀ : ConstantInfo}
 /-- The `Nat`-operation guard is monotone under a fresh install. -/
 theorem natOpGuard_cons {env : Env} {c₀ : ConstantInfo} {c : Name}
     (hfresh : env.find? c₀.name = none) (h : natOpGuard env c = true) :
-    natOpGuard ⟨c₀ :: env.consts, env.tables⟩ c = true := by
+    natOpGuard ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ c = true := by
   simp only [natOpGuard, Bool.and_eq_true] at h ⊢
   obtain ⟨⟨h0, hdeps⟩, hbool⟩ := h
   refine ⟨⟨natLitSupported_cons hfresh h0, ?_⟩, ?_⟩
@@ -178,21 +178,21 @@ theorem natOpDepsOk_of_find {env env' : Env} {c : Name}
 theorem find?_cons_keep {env : Env} {c₀ : ConstantInfo} {n : Name}
     (hfresh : env.find? c₀.name = none) :
     ∀ ci, env.find? n = some ci →
-      ∃ ci', Env.find? ⟨c₀ :: env.consts, env.tables⟩ n = some ci' ∧
+      ∃ ci', Env.find? ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ n = some ci' ∧
         ci'.toConstantVal = ci.toConstantVal := fun ci hf =>
   ⟨ci, by rw [Env.find?_cons_of_isSome hfresh (by rw [hf]; rfl)]; exact hf, rfl⟩
 
 /-- A stored operation's pin is monotone under a fresh install. -/
 theorem natOpPinnedOk_cons {env : Env} {c₀ : ConstantInfo} {n : Name}
     (hfresh : env.find? c₀.name = none) (h : natOpPinnedOk env n = true) :
-    natOpPinnedOk ⟨c₀ :: env.consts, env.tables⟩ n = true :=
+    natOpPinnedOk ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ n = true :=
   natOpPinnedOk_of_find (find?_cons_keep hfresh) (find?_cons_keep hfresh) h
 
 /-- Every dependency's pin, monotone under a fresh install. -/
 theorem natOpDepsOk_cons {env : Env} {c₀ : ConstantInfo} {c : Name}
     (hfresh : env.find? c₀.name = none)
     (h : (natOpDeps c).all (natOpPinnedOk env) = true) :
-    (natOpDeps c).all (natOpPinnedOk ⟨c₀ :: env.consts, env.tables⟩) = true :=
+    (natOpDeps c).all (natOpPinnedOk ⟨c₀ :: env.consts, env.tables, env.natUncert⟩) = true :=
   List.all_eq_true.mpr fun n hn => natOpPinnedOk_cons hfresh (List.all_eq_true.mp h n hn)
 
 /-! ## The projection-table transport
@@ -205,10 +205,10 @@ install: the stored tables stay (`EnvWF.findTable?_cons`) and so does
 their head data. -/
 theorem ProjOkT.cons {env : Env} {c₀ : ConstantInfo} (h : ProjOkT env) (hwf : EnvWF env)
     (hfresh : env.find? c₀.name = none) :
-    ProjOkT ⟨c₀ :: env.consts, env.tables⟩ := by
+    ProjOkT ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ := by
   have hkeep : ∀ (n : Name) (ci : ConstantInfo),
       (∀ cv mI rP isK rules, ci ≠ .recInfo cv mI rP isK rules) →
-      env.find? n = some ci → (⟨c₀ :: env.consts, env.tables⟩ : Env).find? n = some ci := by
+      env.find? n = some ci → (⟨c₀ :: env.consts, env.tables, env.natUncert⟩ : Env).find? n = some ci := by
     intro n ci _ hf
     rw [Env.find?_cons_of_isSome hfresh (by rw [hf]; rfl)]; exact hf
   intro T tbl hf
@@ -220,7 +220,7 @@ theorem ProjOkT.cons {env : Env} {c₀ : ConstantInfo} (h : ProjOkT env) (hwf : 
 theirs (a table install leaves the constants alone). -/
 theorem ProjOkT.pushTable {env : Env} {t : ProjTable} (h : ProjOkT env)
     (hhead : TableHead env t) :
-    ProjOkT ⟨env.consts, t :: env.tables⟩ := by
+    ProjOkT ⟨env.consts, t :: env.tables, env.natUncert⟩ := by
   intro T tbl hf
   rw [Env.findTable?_pushTable] at hf
   split at hf

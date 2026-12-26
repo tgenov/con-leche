@@ -62,7 +62,7 @@ theorem agreeOn_MWith {M : Name → List Nat → V} {n : Name} (A : List Nat →
   exact (MWith_ne M A hne).symm
 
 /-- The extension by one constant. -/
-abbrev _root_.ConLeche.Env.consC (env : Env) (c₀ : ConstantInfo) : Env := ⟨c₀ :: env.consts, env.tables⟩
+abbrev _root_.ConLeche.Env.consC (env : Env) (c₀ : ConstantInfo) : Env := ⟨c₀ :: env.consts, env.tables, env.natUncert⟩
 
 theorem find?_consC_ne {c₀ : ConstantInfo} {n : Name} (h : c₀.name ≠ n) :
     (env.consC c₀).find? n = env.find? n := by

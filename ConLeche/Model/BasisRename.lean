@@ -421,10 +421,11 @@ theorem EnvModel.rename (m : EnvModel V env) (h : RenEnv env env') (hwf : EnvWF 
       rec_ctors := ConLeche.Verify.RecCtorsStored.ren m.laws.rec_ctors h
       nat_heads := fun hg => m.laws.nat_heads (h.natLit ▸ hg)
       nat_ops := by
-        intro c hc ci hf
+        intro c hc hunc ci hf
         have hc2 : c ∈ ConLeche.natOpNames ++ ConLeche.natDivModNames := List.mem_append_left _ hc
         rw [hnres hc2] at hf
-        obtain ⟨hgu, hpin, hlaw⟩ := m.laws.nat_ops c hc ci hf
+        rw [h.natUncert] at hunc
+        obtain ⟨hgu, hpin, hlaw⟩ := m.laws.nat_ops c hc hunc ci hf
         exact ⟨by rw [natOpGuard_ren h hc2]; exact hgu, natOpDepsOk_ren h hc2 hpin, hlaw⟩
       div_mod := by
         intro c hc ci hf

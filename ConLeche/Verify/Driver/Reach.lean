@@ -403,7 +403,7 @@ theorem recordReads_scoped {R : Env} {d : Declaration}
   refine ⟨fun ci hci => ?_, fun t hti => ?_⟩
   · obtain ⟨c1, c2, c3, c4, c5⟩ := hc ci hci
     refine ⟨cov c1, fun cv v hh e => cov (c2 cv v hh e), ?_, fun cv caps e => ?_,
-      fun x hx => h x (c5 x hx)⟩
+      fun _ x hx => h x (c5 x hx)⟩
     · intro cv mI rP isK rules e r hr
       obtain ⟨r1, r2, r3⟩ := c3 cv mI rP isK rules e r hr
       exact ⟨cov r1, h _ r2, fun lvls pins hf p hp => cov (r3 lvls pins hf p hp)⟩

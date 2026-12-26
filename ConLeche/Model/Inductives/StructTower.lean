@@ -360,8 +360,8 @@ theorem TowerOk.pushTable {env : Env} {M : Name → List Nat → V} {φ : Name �
     (h : TowerOk env M φ) {t : ProjTable}
     (htbl : TowerTableLaw env M φ t.structName t)
     (hent : ∀ i, i < t.numFields → TowerEntryLaw env M φ t.structName i (t.entry i)) :
-    TowerOk ⟨env.consts, t :: env.tables⟩ M φ := by
-  have hnew : ∀ T, Env.findTable? ⟨env.consts, t :: env.tables⟩ T =
+    TowerOk ⟨env.consts, t :: env.tables, env.natUncert⟩ M φ := by
+  have hnew : ∀ T, Env.findTable? ⟨env.consts, t :: env.tables, env.natUncert⟩ T =
       if t.structName = T ∧ (env.find? T).isSome = true then some t else env.findTable? T :=
     Env.findTable?_pushTable env t
   refine ⟨fun T tbl hf => ?_, fun T i entry hf => ?_⟩

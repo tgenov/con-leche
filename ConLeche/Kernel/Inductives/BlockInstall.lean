@@ -170,7 +170,7 @@ def consBlockInds (p₁ : BlockShape) (isRec : Bool) :
     List ConstantVal → Nat → Env → Env
   | [], _, env => env
   | cvTa :: rest, i, env =>
-    consBlockInds p₁ isRec rest (i + 1) ⟨.indInfo cvTa (blockCapsAt p₁ i isRec) :: env.consts, env.tables⟩
+    consBlockInds p₁ isRec rest (i + 1) ⟨.indInfo cvTa (blockCapsAt p₁ i isRec) :: env.consts, env.tables, env.natUncert⟩
 
 /-- **Stage 1**: the k type formers, checked, agreed and consed —
 official's `declare_inductive_types`, which puts every former in the
@@ -321,7 +321,7 @@ def consBlockRecs (p : BlockShape) :
     consBlockRecs p (m + 1) rest
       ⟨.recInfo cvRa (p.majorIdxAt m) (p.rulePrefixAt m)
         false (sumRules ctorList rhss)
-        :: env.consts, env.tables⟩
+        :: env.consts, env.tables, env.natUncert⟩
 
 /-! ### The recursor stage as CHECKING
 
@@ -338,6 +338,6 @@ def consBlockRecsBare (p : BlockShape) : Nat → List (ConstantVal × Nat) → E
   | _, [], env => env
   | m, (cvRa, _nIdx) :: rest, env =>
     consBlockRecsBare p (m + 1) rest
-      ⟨.recInfo cvRa (p.majorIdxAt m) (p.rulePrefixAt m) false [] :: env.consts, env.tables⟩
+      ⟨.recInfo cvRa (p.majorIdxAt m) (p.rulePrefixAt m) false [] :: env.consts, env.tables, env.natUncert⟩
 
 end ConLeche

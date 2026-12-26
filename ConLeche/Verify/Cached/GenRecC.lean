@@ -1494,7 +1494,7 @@ theorem checkBlockTailS_run
       = (mkFEnv (consBlockRecsBare p 0 (out.map fun t => (t.1, t.2.1.nIdx))
           (consBlockCtors p.nP p.ctorGroups env₁))).env := by
     rw [bareOvl_env hovl, consBlockRecsBareF_mkFEnv]
-  rw [sharedOpsC_congr hf htb,
+  rw [sharedOpsC_congr hf htb (congrArg Env.natUncert he),
     streamRecsCheck_congr hf he] at h
   obtain ⟨uK, sK, hKrun, hK⟩ := bindC_ok h
   obtain ⟨hsK, hKp⟩ := streamKCheck_run hKrun

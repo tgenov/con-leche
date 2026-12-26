@@ -37,7 +37,7 @@ many, neither list with a repeat. -/
   | none => c
 
 /-- **The renamed solution environment.** -/
-@[expose] def renEnv (Ef envS : Env) : Env := ⟨envS.consts.map (renS Ef), envS.tables⟩
+@[expose] def renEnv (Ef envS : Env) : Env := ⟨envS.consts.map (renS Ef), envS.tables, envS.natUncert⟩
 
 theorem renS_name (Ef : Env) (c : ConstantInfo) : (renS Ef c).name = c.name := by
   unfold renS

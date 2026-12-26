@@ -58,12 +58,12 @@ theorem Env.findTable?_of_isSome {env : Env} {T : Name} (hT : (env.find? T).isSo
 
 /-- A table install leaves the constant lookups alone. -/
 @[simp] theorem Env.find?_pushTable (env : Env) (t : ProjTable) :
-    Env.find? ⟨env.consts, t :: env.tables⟩ = env.find? := rfl
+    Env.find? ⟨env.consts, t :: env.tables, env.natUncert⟩ = env.find? := rfl
 
 /-- A table install answers its structure's name (where it is stored),
 and leaves every other table lookup alone. -/
 theorem Env.findTable?_pushTable (env : Env) (t : ProjTable) (T : Name) :
-    Env.findTable? ⟨env.consts, t :: env.tables⟩ T =
+    Env.findTable? ⟨env.consts, t :: env.tables, env.natUncert⟩ T =
       if t.structName = T ∧ (env.find? T).isSome = true then some t
       else env.findTable? T := by
   unfold Env.findTable?
@@ -267,8 +267,8 @@ theorem litShapeAt_of_reservedRec {cv : ConstantVal} (h : reservedRecName cv.nam
 
 /-- `find?` on a cons. -/
 theorem Env.find?_cons {c : ConstantInfo} {cs : List ConstantInfo} {ts : List ProjTable}
-    {n : Name} :
-    Env.find? ⟨c :: cs, ts⟩ n = if c.name = n then some c else Env.find? ⟨cs, ts⟩ n := by
+    {us : List Name} {n : Name} :
+    Env.find? ⟨c :: cs, ts, us⟩ n = if c.name = n then some c else Env.find? ⟨cs, ts, us⟩ n := by
   simp only [Env.find?, List.find?]
   split
   · next h => simp_all
@@ -276,14 +276,14 @@ theorem Env.find?_cons {c : ConstantInfo} {cs : List ConstantInfo} {ts : List Pr
 
 /-- A cons finds its own head. -/
 theorem Env.find?_cons_self (c : ConstantInfo) (env : Env) :
-    Env.find? ⟨c :: env.consts, env.tables⟩ c.name = some c := by
+    Env.find? ⟨c :: env.consts, env.tables, env.natUncert⟩ c.name = some c := by
   rw [Env.find?_cons, ite_eq_left rfl]
 
 /-- A cons of a *fresh* head does not find anything new. -/
 theorem Env.find?_cons_of_fresh {c : ConstantInfo} {env : Env}
     {n : Name} {ci : ConstantInfo} (hfresh : env.find? c.name = none)
     (h : env.find? n = some ci) :
-    Env.find? ⟨c :: env.consts, env.tables⟩ n = some ci := by
+    Env.find? ⟨c :: env.consts, env.tables, env.natUncert⟩ n = some ci := by
   rw [Env.find?_cons]
   split
   · next heq => rw [heq, h] at hfresh; exact nomatch hfresh
@@ -293,7 +293,7 @@ theorem Env.find?_cons_of_fresh {c : ConstantInfo} {env : Env}
 successful lookups. -/
 theorem Env.find?_cons_of_isSome {c : ConstantInfo} {env : Env} {n : Name}
     (hfresh : env.find? c.name = none) (h : (env.find? n).isSome = true) :
-    Env.find? ⟨c :: env.consts, env.tables⟩ n = env.find? n := by
+    Env.find? ⟨c :: env.consts, env.tables, env.natUncert⟩ n = env.find? n := by
   rw [Env.find?_cons]
   split
   · next heq => rw [← heq] at h; rw [hfresh] at h; simp at h
@@ -304,7 +304,7 @@ theorem Env.find?_cons_of_isSome {c : ConstantInfo} {env : Env} {n : Name}
 table waits for the fresh name. -/
 theorem EnvWF.findTable?_cons {env : Env} (henv : EnvWF env) {c : ConstantInfo}
     (hfresh : env.find? c.name = none) (T : Name) :
-    Env.findTable? ⟨c :: env.consts, env.tables⟩ T = env.findTable? T := by
+    Env.findTable? ⟨c :: env.consts, env.tables, env.natUncert⟩ T = env.findTable? T := by
   unfold Env.findTable?
   rw [Env.find?_cons]
   by_cases hT : c.name = T
@@ -321,7 +321,7 @@ theorem EnvWF.findTable?_cons {env : Env} (henv : EnvWF env) {c : ConstantInfo}
 
 theorem EnvWF.findProj?_cons {env : Env} (henv : EnvWF env) {c : ConstantInfo}
     (hfresh : env.find? c.name = none) (T : Name) (i : Nat) :
-    Env.findProj? ⟨c :: env.consts, env.tables⟩ T i = env.findProj? T i := by
+    Env.findProj? ⟨c :: env.consts, env.tables, env.natUncert⟩ T i = env.findProj? T i := by
   unfold Env.findProj?
   rw [henv.findTable?_cons hfresh]
 
@@ -408,7 +408,7 @@ theorem Expr.constsResolve_of_find {env env' : Env}
 /-- Resolution is monotone under environment extension. -/
 theorem Expr.constsResolve_mono {c : ConstantInfo} {env : Env} :
     ∀ {e : Expr}, e.constsResolve env = true →
-      e.constsResolve ⟨c :: env.consts, env.tables⟩ = true :=
+      e.constsResolve ⟨c :: env.consts, env.tables, env.natUncert⟩ = true :=
   Expr.constsResolve_of_find fun n h => by
     rw [Env.find?_cons]
     split <;> simp_all
@@ -473,7 +473,7 @@ theorem Expr.find?_isSome_of_piResult_getAppFn_const {env : Env} {e : Expr}
 /-- A constant push keeps a table well formed (its structure stays
 found, its bodies keep resolving). -/
 theorem TableWF.cons {c : ConstantInfo} {env : Env} {t : ProjTable} (h : TableWF env t) :
-    TableWF ⟨c :: env.consts, env.tables⟩ t := by
+    TableWF ⟨c :: env.consts, env.tables, env.natUncert⟩ t := by
   obtain ⟨h0, h1, h2⟩ := h
   refine ⟨?_, h1, fun i b hb => ?_⟩
   · rw [Env.find?_cons]; split <;> simp_all
@@ -483,11 +483,11 @@ theorem TableWF.cons {c : ConstantInfo} {env : Env} {t : ProjTable} (h : TableWF
 /-- Extending with a fresh, well-formed constant preserves `EnvWF`. -/
 theorem EnvWF.cons {c : ConstantInfo} {env : Env} (hs : litShapeOk c = true)
     (henv : EnvWF env)
-    (hc : ConstWF ⟨c :: env.consts, env.tables⟩ c)
+    (hc : ConstWF ⟨c :: env.consts, env.tables, env.natUncert⟩ c)
     (hi : IndWF c := by exact IndWF.of_not_ind (fun _ _ heq => nomatch heq))
     (hk : CtorWF c := by exact CtorWF.of_not_ctor (fun _ _ _ _ heq => nomatch heq))
     (hr : RuleWF c := by exact RuleWF.of_not_rec (fun _ _ _ _ _ heq => nomatch heq)) :
-    EnvWF ⟨c :: env.consts, env.tables⟩ := by
+    EnvWF ⟨c :: env.consts, env.tables, env.natUncert⟩ := by
   refine ⟨fun c' hc' => ?_,
     fun c' hc' => (List.mem_cons.mp hc').elim (fun e => e ▸ hs) (henv.shapes c'),
     fun t ht => (henv.tables t ht).cons,
@@ -565,7 +565,7 @@ theorem TableWF.of_find {env env' : Env} (h : env'.find? = env.find?) {t : ProjT
 constants read the environment only through `find?`, which a table
 install leaves alone. -/
 theorem EnvWF.pushTable {env : Env} {t : ProjTable} (henv : EnvWF env)
-    (ht : TableWF env t) : EnvWF ⟨env.consts, t :: env.tables⟩ :=
+    (ht : TableWF env t) : EnvWF ⟨env.consts, t :: env.tables, env.natUncert⟩ :=
   ⟨fun c hc => (henv.consts c hc).of_find (Env.find?_pushTable env t), henv.shapes, fun t' ht' => by
     rcases List.mem_cons.mp ht' with rfl | hmem
     · exact ht.of_find (Env.find?_pushTable env _)
@@ -575,8 +575,8 @@ theorem EnvWF.pushTable {env : Env} {t : ProjTable} (henv : EnvWF env)
 /-- **Tables pushed onto a well-formed environment, each well formed there, keep it well
 formed**: a table install changes no lookup. -/
 theorem EnvWF.pushTables {env : Env} (henv : EnvWF env) {Q : List ProjTable}
-    (hQ : ∀ t ∈ Q, TableWF env t) : EnvWF ⟨env.consts, Q ++ env.tables⟩ := by
-  have hf : Env.find? ⟨env.consts, Q ++ env.tables⟩ = env.find? := rfl
+    (hQ : ∀ t ∈ Q, TableWF env t) : EnvWF ⟨env.consts, Q ++ env.tables, env.natUncert⟩ := by
+  have hf : Env.find? ⟨env.consts, Q ++ env.tables, env.natUncert⟩ = env.find? := rfl
   refine ⟨fun c hc => (henv.consts c hc).of_find hf, henv.shapes, fun t ht => ?_, henv.inds,
     henv.ctors, henv.rules⟩
   rcases List.mem_append.mp ht with ht | ht

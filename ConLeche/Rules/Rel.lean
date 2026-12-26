@@ -179,6 +179,7 @@ inductive Red (env : Env) : Nat → Expr → Expr → Prop where
   folds to `natOpResult`. -/
   | natOp {d : Nat} {c : Name} {a wa b wb r : Expr} {n₁ n₂ : Nat} :
       c ∈ natBinOpNames →
+      env.isNatUncert c = false →
       Red env d a wa → rawNatLit? wa = some n₁ →
       Red env d b wb → rawNatLit? wb = some n₂ →
       natOpResult c n₁ n₂ = some r →

@@ -40,9 +40,10 @@ theorem natOpStoredOkF_congr (hfe : fe₁.find? = fe₂.find?) :
     natOpStoredOkF fe₁ = natOpStoredOkF fe₂ := by
   funext n; unfold natOpStoredOkF; simp only [hfe, natOpTyPinnedF_congr hfe]
 
-theorem natOpGuardF_congr (hfe : fe₁.find? = fe₂.find?) :
+theorem natOpGuardF_congr (hfe : fe₁.find? = fe₂.find?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     natOpGuardF fe₁ = natOpGuardF fe₂ := by
-  funext c; unfold natOpGuardF natLitSupportedF; simp only [hfe]
+  funext c; unfold natOpGuardF natLitSupportedF Env.isNatUncert; simp only [hfe, hu]
 
 theorem byteOpGuardF_congr (hfe : fe₁.find? = fe₂.find?) :
     byteOpGuardF fe₁ = byteOpGuardF fe₂ := by
@@ -54,10 +55,11 @@ theorem byteOpStoredOkF_congr (hfe : fe₁.find? = fe₂.find?) :
     byteOpStoredOkF fe₁ = byteOpStoredOkF fe₂ := by
   funext n; unfold byteOpStoredOkF; simp only [hfe]
 
-theorem divModEnvGuardF_congr (hfe : fe₁.find? = fe₂.find?) :
+theorem divModEnvGuardF_congr (hfe : fe₁.find? = fe₂.find?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     divModEnvGuardF fe₁ = divModEnvGuardF fe₂ := by
   funext c; unfold divModEnvGuardF
-  simp only [hfe, natOpGuardF_congr hfe, natOpStoredOkF_congr hfe]
+  simp only [hfe, natOpGuardF_congr hfe hu, natOpStoredOkF_congr hfe]
 
 theorem reduceStoredOkF_congr (hfe : fe₁.find? = fe₂.find?) :
     reduceStoredOkF fe₁ = reduceStoredOkF fe₂ := by
@@ -71,9 +73,10 @@ theorem checkOfListGateF_congr2 (ops : CheckerOps m) (pins : List NatOpPinSet)
   unfold checkOfListGateF ofListEnvOkF; simp only [hfe]
 
 theorem checkDivModPinF_congr2 (ops : CheckerOps m) (pins : List NatOpPinSet)
-    (fe : FEnv) (hfe : fe₁.find? = fe₂.find?) (c : Name) :
+    (fe : FEnv) (hfe : fe₁.find? = fe₂.find?) (c : Name)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     checkDivModPinF ops pins fe fe₁ c = checkDivModPinF ops pins fe fe₂ c := by
-  unfold checkDivModPinF; simp only [hfe, divModEnvGuardF_congr hfe]
+  unfold checkDivModPinF; simp only [hfe, divModEnvGuardF_congr hfe hu]
 
 theorem checkByteOpF_congr2 (ops : CheckerOps m) (fe : FEnv)
     (hfe : fe₁.find? = fe₂.find?) (c : Name) :

@@ -87,7 +87,7 @@ def consBlockRecsT
     consBlockRecsT p (m + 1) rest
       ⟨.recInfo cv (p.majorIdxAt m) (p.rulePrefixAt m)
         (recKExpected p M) (generatedRules (p.rulePrefixAt m) M rhss)
-        :: env.consts, env.tables⟩
+        :: env.consts, env.tables, env.natUncert⟩
 
 /-- **The ordinary field bound at a `boundedProp` block**: the constructors' stage again, at the
 block taken as no proposition, so that every field's sort is at most the result sort. -/

@@ -96,31 +96,31 @@ of the index (`FEnv.overlay`); on `mkFEnv env` it answers every reader
 as the pure arm's consed environment does (`find?_overlay_push`). -/
 
 theorem find?_overlay_mkFEnv (env : Env) (ci : ConstantInfo) (n : Name) :
-    ((mkFEnv env).overlay [ci]).find? n = Env.find? ⟨ci :: env.consts, env.tables⟩ n := by
+    ((mkFEnv env).overlay [ci]).find? n = Env.find? ⟨ci :: env.consts, env.tables, env.natUncert⟩ n := by
   rw [find?_overlay_push (fe := mkFEnv env) rfl ci, push_mkFEnv, mkFEnv_find?]
 
 theorem natOpGuardF_overlay (env : Env) (ci : ConstantInfo) (c : Name) :
-    natOpGuardF ((mkFEnv env).overlay [ci]) c = natOpGuard ⟨ci :: env.consts, env.tables⟩ c := by
+    natOpGuardF ((mkFEnv env).overlay [ci]) c = natOpGuard ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [natOpGuardF_congr (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     natOpGuardF_eq]
 
 theorem natOpStoredOkF_overlay (env : Env) (ci : ConstantInfo) (n : Name) :
     natOpStoredOkF ((mkFEnv env).overlay [ci]) n
-      = natOpStoredOk ⟨ci :: env.consts, env.tables⟩ n := by
+      = natOpStoredOk ⟨ci :: env.consts, env.tables, env.natUncert⟩ n := by
   rw [natOpStoredOkF_congr (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     natOpStoredOkF_eq]
 
 theorem checkReducePinF_overlay (ops : CheckerOps CheckCM) (env : Env) (ci : ConstantInfo)
     (c : Name) (value : Expr) :
     checkReducePinF ops (mkFEnv env) ((mkFEnv env).overlay [ci]) c value
-      = checkReducePin ops env ⟨ci :: env.consts, env.tables⟩ c value := by
+      = checkReducePin ops env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c value := by
   rw [checkReducePinF_congr2 _ _ (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     checkReducePinF_eq]
 
 theorem checkDivModPinF_overlay (ops : CheckerOps CheckCM) (env : Env) (ci : ConstantInfo)
     (c : Name) :
     checkDivModPinF ops pins (mkFEnv env) ((mkFEnv env).overlay [ci]) c
-      = checkDivModPin ops pins env ⟨ci :: env.consts, env.tables⟩ c := by
+      = checkDivModPin ops pins env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [checkDivModPinF_congr2 _ _ _ (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     checkDivModPinF_eq]
 
@@ -128,28 +128,28 @@ theorem checkDivModPinF_overlay (ops : CheckerOps CheckCM) (env : Env) (ci : Con
 theorem checkReducePinC_overlay (mode : CheckMode) (env : Env) (ci : ConstantInfo)
     (c : Name) (value : Expr) :
     checkReducePinC mode (mkFEnv env) ((mkFEnv env).overlay [ci]) c value
-      = checkReducePin (sharedOpsC mode (mkFEnv env)) env ⟨ci :: env.consts, env.tables⟩ c value := by
+      = checkReducePin (sharedOpsC mode (mkFEnv env)) env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c value := by
   rw [checkReducePinC_eq, checkReducePinF_overlay]
 
 /-- The cached pin check at the arm's overlay (`checkDivModPinC_eq`, task #497). -/
 theorem checkDivModPinC_overlay (mode : CheckMode) (env : Env) (ci : ConstantInfo)
     (c : Name) :
     checkDivModPinC mode pins (mkFEnv env) ((mkFEnv env).overlay [ci]) c
-      = checkDivModPin (sharedOpsC mode (mkFEnv env)) pins env ⟨ci :: env.consts, env.tables⟩ c := by
+      = checkDivModPin (sharedOpsC mode (mkFEnv env)) pins env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [checkDivModPinC_eq, checkDivModPinF_overlay]
 
 /-- The old string-literal rule's gate through the index, at the arm's overlay (task #662). -/
 theorem checkOfListGateF_overlay (ops : CheckerOps CheckCM) (env : Env) (ci : ConstantInfo)
     (c : Name) :
     checkOfListGateF ops pins (mkFEnv env) ((mkFEnv env).overlay [ci]) c
-      = checkOfListGate ops pins env ⟨ci :: env.consts, env.tables⟩ c := by
+      = checkOfListGate ops pins env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [checkOfListGateF_congr2 _ _ _ (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     checkOfListGateF_eq]
 
 /-- The cached gate of the old string-literal rule at the arm's overlay. -/
 theorem checkOfListGateC_overlay (mode : CheckMode) (env : Env) (ci : ConstantInfo) (c : Name) :
     checkOfListGateC mode pins (mkFEnv env) ((mkFEnv env).overlay [ci]) c
-      = checkOfListGate (sharedOpsC mode (mkFEnv env)) pins env ⟨ci :: env.consts, env.tables⟩ c := by
+      = checkOfListGate (sharedOpsC mode (mkFEnv env)) pins env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [checkOfListGateC_eq, checkOfListGateF_overlay]
 
 /-- The structural-`Nat` recurrences at a closed stored value (at the
@@ -175,12 +175,12 @@ theorem checkDivModPinConsS_spec (henv : EnvWF env)
     (hc : natDivModNames.contains cv.name = true) (hvf : value.hasFvar = false)
     (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkDivModPin (sharedOpsC .verified (mkFEnv env)) pins env
-      ⟨ci :: env.consts, env.tables⟩ cv.name
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name
     ⦃fun r s' => CSOK .verified false env s' ∧ (checkDivModPin (pureOps .verified) pins env
-      ⟨ci :: env.consts, env.tables⟩ cv.name) = .ok r; ⊤⦄ := by
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name) = .ok r; ⊤⦄ := by
   subst hci
   refine checkDivModPinS_spec henv (List.contains_iff_mem.mp hc) (fun cv' v' h' hf => ?_) hs
-  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables⟩ cv.name
+  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables, env.natUncert⟩ cv.name
       = some (.defnInfo cv value hint) := Env.find?_cons_self _ _
   rw [hself] at hf
   cases hf
@@ -193,12 +193,12 @@ theorem checkOfListGateConsS_spec (henv : EnvWF env)
     (hci : ci = .defnInfo cv value hint) (hvf : value.hasFvar = false)
     (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkOfListGate (sharedOpsC .verified (mkFEnv env)) pins env
-      ⟨ci :: env.consts, env.tables⟩ cv.name
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name
     ⦃fun r s' => CSOK .verified false env s' ∧ (checkOfListGate (pureOps .verified) pins env
-      ⟨ci :: env.consts, env.tables⟩ cv.name) = .ok r; ⊤⦄ := by
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name) = .ok r; ⊤⦄ := by
   subst hci
   refine checkOfListGateS_spec henv (fun cv' v' h' hf => ?_) hs
-  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables⟩ cv.name
+  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables, env.natUncert⟩ cv.name
       = some (.defnInfo cv value hint) := Env.find?_cons_self _ _
   rw [hself] at hf
   cases hf
@@ -207,7 +207,7 @@ theorem checkOfListGateConsS_spec (henv : EnvWF env)
 /-- The byte array operations' check through the index, at the arm's overlay. -/
 theorem checkByteOpF_overlay (ops : CheckerOps CheckCM) (env : Env) (ci : ConstantInfo) (c : Name) :
     checkByteOpF ops (mkFEnv env) ((mkFEnv env).overlay [ci]) c
-      = checkByteOp ops env ⟨ci :: env.consts, env.tables⟩ c := by
+      = checkByteOp ops env ⟨ci :: env.consts, env.tables, env.natUncert⟩ c := by
   rw [checkByteOpF_congr2 _ _ (find?_overlay_push (fe := mkFEnv env) rfl ci), push_mkFEnv,
     checkByteOpF_eq]
 
@@ -219,12 +219,12 @@ theorem checkByteOpConsS_spec (henv : EnvWF env)
     (hc : byteOpNames.contains cv.name = true) (hvf : value.hasFvar = false)
     (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkByteOp (sharedOpsC .verified (mkFEnv env)) env
-      ⟨ci :: env.consts, env.tables⟩ cv.name
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name
     ⦃fun r s' => CSOK .verified false env s' ∧ (checkByteOp (pureOps .verified) env
-      ⟨ci :: env.consts, env.tables⟩ cv.name) = .ok r; ⊤⦄ := by
+      ⟨ci :: env.consts, env.tables, env.natUncert⟩ cv.name) = .ok r; ⊤⦄ := by
   subst hci
   refine checkByteOpS_spec henv (List.contains_iff_mem.mp hc) (fun cv' v' h' hf => ?_) hs
-  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables⟩ cv.name
+  have hself : Env.find? ⟨.defnInfo cv value hint :: env.consts, env.tables, env.natUncert⟩ cv.name
       = some (.defnInfo cv value hint) := Env.find?_cons_self _ _
   rw [hself] at hf
   cases hf
@@ -237,7 +237,7 @@ theorem checkDefnValCI_spec (henv : EnvWF env)
     (htf : Expr.WScoped 0 cv.type) (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkDefnValCI .verified (mkFEnv env) cv value hint
     ⦃fun v s' => CSOK .verified false env s' ∧
-      checkDefnVal (pureOps .verified) env cv value hint = .ok ⟨v :: env.consts, env.tables⟩ ∧
+      checkDefnVal (pureOps .verified) env cv value hint = .ok ⟨v :: env.consts, env.tables, env.natUncert⟩ ∧
       v = .defnInfo cv value hint ∧ value.hasFvar = false; ⊤⦄ := by
   sym only [conleche_grind, checkDefnVal.eq_1, Expr.allLevelParamsDefinedC_spec,
       constsResolveFC_spec, constsResolveF_eq, @wscoped_of_hasFvar_false 0 value] =>
@@ -250,7 +250,7 @@ theorem checkThmValCI_spec (henv : EnvWF env)
     (htf : Expr.WScoped 0 cv.type) (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkThmValCI .verified (mkFEnv env) cv value
     ⦃fun v s' => CSOK .verified false env s' ∧
-      checkThmVal (pureOps .verified) env cv value = .ok ⟨v :: env.consts, env.tables⟩ ∧
+      checkThmVal (pureOps .verified) env cv value = .ok ⟨v :: env.consts, env.tables, env.natUncert⟩ ∧
       v = .thmInfo cv; ⊤⦄ := by
   sym only [conleche_grind, checkThmVal.eq_1, Expr.allLevelParamsDefinedC_spec,
       constsResolveFC_spec, constsResolveF_eq, @wscoped_of_hasFvar_false 0 value] =>
@@ -267,7 +267,7 @@ theorem checkOpaqueValCI_spec (henv : EnvWF env)
     (htf : Expr.WScoped 0 cv.type) (hs : CSOK .verified false env s₀) :
     ⦃fun s => s = s₀⦄ checkOpaqueValCI .verified (mkFEnv env) cv value
     ⦃fun v s' => CSOK .verified false env s' ∧
-      checkOpaqueVal (pureOps .verified) env cv value = .ok ⟨v :: env.consts, env.tables⟩ ∧
+      checkOpaqueVal (pureOps .verified) env cv value = .ok ⟨v :: env.consts, env.tables, env.natUncert⟩ ∧
       v = .axiomInfo cv ∧ value.hasFvar = false; ⊤⦄ := by
   sym only [conleche_grind, checkOpaqueVal.eq_1, Expr.allLevelParamsDefinedC_spec,
       constsResolveFC_spec, constsResolveF_eq, @wscoped_of_hasFvar_false 0 value] =>

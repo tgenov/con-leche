@@ -278,7 +278,10 @@ theorem natOpGuard_ren (h : RenEnv env env') {c : Name}
   refine congrArg (· && _) (congrArg (_ && ·) ?_)
   apply Bool.eq_iff_iff.mpr
   simp only [List.all_eq_true]
-  exact forall₂_congr fun n hn => by rw [h.find_nonres (natOpDeps_nonres c hc n hn)]
+  exact forall₂_congr fun n hn => by
+    rw [h.find_nonres (natOpDeps_nonres c hc n hn)]
+    unfold Env.isNatUncert
+    rw [h.natUncert]
 
 /-- The byte array operations are no basis names. -/
 theorem byteOpNames_nonres : ∀ c ∈ ConLeche.byteOpNames,

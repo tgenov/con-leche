@@ -364,24 +364,24 @@ theorem renameEq {E env' : Env} {L₀ : List ConstantInfo} {p p1 : Name} (hne : 
     (hpre : ∀ D ∈ mE.lfpBlocks, LfpOk (eqEnv₃ E) m.M D)
     (R : RenRel False L₀ E (eqEnv₃ E) env') (hwf : EnvWF env')
     (henv' : env' = ⟨eqRecA.atLps [p1, p] :: eqReflA.atLps [p] :: eqI.atLps [p] :: E.consts,
-      E.tables⟩) :
+      E.tables, E.natUncert⟩) :
     ∃ m' : EnvModel V env', m'.M = m.M ∧ m'.lfpBlocks = eqDatumAt V p :: mE.lfpBlocks := by
   subst henv'
   have h := R.ren
   have f1' : (⟨eqRecA.atLps [p1, p] :: eqReflA.atLps [p] :: eqI.atLps [p] :: E.consts,
-      E.tables⟩ : Env).find? eqName = some (eqI.atLps [p]) := by
+      E.tables, E.natUncert⟩ : Env).find? eqName = some (eqI.atLps [p]) := by
     rw [ConLeche.Env.find?_cons, ite_eq_right (by rw [atLps_name]; decide), ConLeche.Env.find?_cons,
       ite_eq_right (by rw [atLps_name]; decide), ConLeche.Env.find?_cons]
     exact ite_eq_left rfl
   have f2' : (⟨eqRecA.atLps [p1, p] :: eqReflA.atLps [p] :: eqI.atLps [p] :: E.consts,
-      E.tables⟩ : Env).find? eqReflName = some (eqReflA.atLps [p]) := by
+      E.tables, E.natUncert⟩ : Env).find? eqReflName = some (eqReflA.atLps [p]) := by
     rw [ConLeche.Env.find?_cons, ite_eq_right (by rw [atLps_name]; decide), ConLeche.Env.find?_cons]
     exact ite_eq_left rfl
   have f3' : (⟨eqRecA.atLps [p1, p] :: eqReflA.atLps [p] :: eqI.atLps [p] :: E.consts,
-      E.tables⟩ : Env).find? (eqName.str "rec") = some (eqRecA.atLps [p1, p]) := by
+      E.tables, E.natUncert⟩ : Env).find? (eqName.str "rec") = some (eqRecA.atLps [p1, p]) := by
     rw [ConLeche.Env.find?_cons]; exact ite_eq_left rfl
   generalize hen' : (⟨eqRecA.atLps [p1, p] :: eqReflA.atLps [p] :: eqI.atLps [p] :: E.consts,
-    E.tables⟩ : Env) = env' at R h hwf f1' f2' f3'
+    E.tables, E.natUncert⟩ : Env) = env' at R h hwf f1' f2' f3'
   have haway : ∀ {n : Name}, eqName ≠ n → eqReflName ≠ n → eqName.str "rec" ≠ n →
       env'.find? n = E.find? n := by
     intro n h1 h2 h3
@@ -584,7 +584,7 @@ the prefix's records. -/
 theorem renameHead {E env env' : Env} {pin p' : ConstantInfo} {L₀ : List ConstantInfo}
     (mE : EnvModel V E) (m : EnvModel V env) (R : RenRel False L₀ E env env')
     (hwf : EnvWF env')
-    (henv : env = ⟨pin :: E.consts, E.tables⟩) (henv' : env' = ⟨p' :: E.consts, E.tables⟩)
+    (henv : env = ⟨pin :: E.consts, E.tables, E.natUncert⟩) (henv' : env' = ⟨p' :: E.consts, E.tables, E.natUncert⟩)
     (hnm : p'.name = pin.name) (hfresh : E.find? pin.name = none)
     (hrules : ∀ cv mI rP isK rules, p' = .recInfo cv mI rP isK rules →
       ∀ r ∈ rules, RecRule.fire r ≠ .plain)

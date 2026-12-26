@@ -51,36 +51,40 @@ theorem natLitS_mem (hnh : NatHeads env M) (hs : ConLeche.natLitSupported env = 
 
 /-- **A certified operation's recurrences at two `Nat` values** (`natEq_value`). -/
 theorem natClauses (hops : NatOps env M) {c : Name} (hc : c ∈ ConLeche.natOpNames)
+    (hunc : c ∉ env.natUncert)
     {ci : ConstantInfo} (hf : env.find? c = some ci) {x y : V}
     (hx : x ∈ˢ M natName []) (hy : y ∈ˢ M natName []) :
     ∀ eq ∈ ConLeche.natOpEquations 0 c,
       eval M (fun _ => 0) (natVars x y) ρ₀ eq.1 = eval M (fun _ => 0) (natVars x y) ρ₀ eq.2 :=
-  fun eq heq => (hops c hc ci hf).2.2 eq heq _ x y hx hy
+  fun eq heq => (hops c hc hunc ci hf).2.2 eq heq _ x y hx hy
 
 /-- A stored operation's guard gives the literal guard. -/
 theorem natLitSupported_of_ops (hops : NatOps env M) {c : Name} (hc : c ∈ ConLeche.natOpNames)
+    (hunc : c ∉ env.natUncert)
     {ci : ConstantInfo} (hf : env.find? c = some ci) : ConLeche.natLitSupported env = true :=
-  (ConLeche.natOpGuard_inv (hops c hc ci hf).1).1
+  (ConLeche.natOpGuard_inv (hops c hc hunc ci hf).1).1
 
-/-- A stored operation's dependency is stored. -/
+/-- A stored operation's dependency is stored and certified. -/
 theorem natDep_of_ops (hops : NatOps env M) {c : Name} (hc : c ∈ ConLeche.natOpNames)
+    (hunc : c ∉ env.natUncert)
     {ci : ConstantInfo} (hf : env.find? c = some ci) {n : Name}
-    (hn : n ∈ ConLeche.natOpDeps c) : ∃ ci', env.find? n = some ci' :=
-  let ⟨ci', h, _⟩ := ConLeche.natOpDepsOk_inv (hops c hc ci hf).2.1 n hn
-  ⟨ci', h⟩
+    (hn : n ∈ ConLeche.natOpDeps c) : ∃ ci', env.find? n = some ci' ∧ n ∉ env.natUncert :=
+  let ⟨ci', h, _⟩ := ConLeche.natOpDepsOk_inv (hops c hc hunc ci hf).2.1 n hn
+  ⟨ci', h, ConLeche.natOpGuard_dep_not_uncert (hops c hc hunc ci hf).1 n hn⟩
 
 /-! ## The structural operations on numerals -/
 
 /-- `Nat.pred` on numerals. -/
 theorem natOpS_pred (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natPredName ∉ env.natUncert)
     (hf : env.find? ConLeche.natPredName = some ci) (a : Nat) :
     app (M ConLeche.natPredName []) (natLitVal M a) = natLitVal M (a - 1) := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
   have hcl : ∀ x, x ∈ˢ M natName [] →
       app (M ConLeche.natPredName []) (M natZeroName []) = M natZeroName [] ∧
       app (M ConLeche.natPredName []) (app (M natSuccName []) x) = x := fun x hx => by
-    have h := natClauses hops (by decide) hf hx hx
+    have h := natClauses hops (by decide) hunc hf hx hx
     simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   match a with
   | 0 => exact (hcl _ (hN 0)).1
@@ -88,17 +92,18 @@ theorem natOpS_pred (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantI
 
 /-- `Nat.add` on numerals. -/
 theorem natOpS_add (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natAddName ∉ env.natUncert)
     (hf : env.find? ConLeche.natAddName = some ci) (a b : Nat) :
     app (app (M ConLeche.natAddName []) (natLitVal M a)) (natLitVal M b) =
       natLitVal M (a + b) := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natAddName []) x) (M natZeroName []) = x ∧
       app (app (M ConLeche.natAddName []) x) (app (M natSuccName []) y) =
         app (M natSuccName []) (app (app (M ConLeche.natAddName []) x) y) :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction b with
   | zero => exact (hcl _ _ (hN a) (hN 0)).1
@@ -106,72 +111,76 @@ theorem natOpS_add (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantIn
 
 /-- `Nat.sub` on numerals (its successor clause reads `pred`'s closed form). -/
 theorem natOpS_sub (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natSubName ∉ env.natUncert)
     (hf : env.find? ConLeche.natSubName = some ci) (a b : Nat) :
     app (app (M ConLeche.natSubName []) (natLitVal M a)) (natLitVal M b) =
       natLitVal M (a - b) := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
-  obtain ⟨cip, hfp⟩ := natDep_of_ops hops (by decide) hf (n := ConLeche.natPredName) (by decide)
+  obtain ⟨cip, hfp, hup⟩ := natDep_of_ops hops (by decide) hunc hf (n := ConLeche.natPredName) (by decide)
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natSubName []) x) (M natZeroName []) = x ∧
       app (app (M ConLeche.natSubName []) x) (app (M natSuccName []) y) =
         app (M ConLeche.natPredName []) (app (app (M ConLeche.natSubName []) x) y) :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction b with
   | zero => exact (hcl _ _ (hN a) (hN 0)).1
   | succ b ih =>
-    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_pred hops hnh hfp]
+    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_pred hops hnh hup hfp]
     rfl
 
 /-- `Nat.mul` on numerals (its successor clause reads `add`'s closed form). -/
 theorem natOpS_mul (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natMulName ∉ env.natUncert)
     (hf : env.find? ConLeche.natMulName = some ci) (a b : Nat) :
     app (app (M ConLeche.natMulName []) (natLitVal M a)) (natLitVal M b) =
       natLitVal M (a * b) := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
-  obtain ⟨cia, hfa⟩ := natDep_of_ops hops (by decide) hf (n := ConLeche.natAddName) (by decide)
+  obtain ⟨cia, hfa, hua⟩ := natDep_of_ops hops (by decide) hunc hf (n := ConLeche.natAddName) (by decide)
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natMulName []) x) (M natZeroName []) = M natZeroName [] ∧
       app (app (M ConLeche.natMulName []) x) (app (M natSuccName []) y) =
         app (app (M ConLeche.natAddName []) (app (app (M ConLeche.natMulName []) x) y)) x :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction b with
   | zero => exact (hcl _ _ (hN a) (hN 0)).1
   | succ b ih =>
-    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_add hops hnh hfa, Nat.mul_succ]
+    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_add hops hnh hua hfa, Nat.mul_succ]
 
 /-- `Nat.pow` on numerals (its successor clause reads `mul`'s closed form). -/
 theorem natOpS_pow (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natPowName ∉ env.natUncert)
     (hf : env.find? ConLeche.natPowName = some ci) (a b : Nat) :
     app (app (M ConLeche.natPowName []) (natLitVal M a)) (natLitVal M b) =
       natLitVal M (a ^ b) := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
-  obtain ⟨cim, hfm⟩ := natDep_of_ops hops (by decide) hf (n := ConLeche.natMulName) (by decide)
+  obtain ⟨cim, hfm, hum⟩ := natDep_of_ops hops (by decide) hunc hf (n := ConLeche.natMulName) (by decide)
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natPowName []) x) (M natZeroName []) =
         app (M natSuccName []) (M natZeroName []) ∧
       app (app (M ConLeche.natPowName []) x) (app (M natSuccName []) y) =
         app (app (M ConLeche.natMulName []) (app (app (M ConLeche.natPowName []) x) y)) x :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction b with
   | zero => exact (hcl _ _ (hN a) (hN 0)).1
   | succ b ih =>
-    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_mul hops hnh hfm, Nat.pow_succ]
+    rw [natLitVal_succ, (hcl _ _ (hN a) (hN b)).2, ih, natOpS_mul hops hnh hum hfm, Nat.pow_succ]
 
 /-- `Nat.beq` on numerals: the stored `Bool` constructor of the comparison. -/
 theorem natOpS_beq (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natBeqName ∉ env.natUncert)
     (hf : env.find? ConLeche.natBeqName = some ci) (a b : Nat) :
     app (app (M ConLeche.natBeqName []) (natLitVal M a)) (natLitVal M b) =
       M (if a = b then boolTrueName else boolFalseName) [] := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natBeqName []) (M natZeroName [])) (M natZeroName []) =
@@ -184,7 +193,7 @@ theorem natOpS_beq (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantIn
           (app (M natSuccName []) y) =
         app (app (M ConLeche.natBeqName []) x) y :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction a generalizing b with
   | zero =>
@@ -202,10 +211,11 @@ theorem natOpS_beq (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantIn
 
 /-- `Nat.ble` on numerals. -/
 theorem natOpS_ble (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantInfo}
+    (hunc : ConLeche.natBleName ∉ env.natUncert)
     (hf : env.find? ConLeche.natBleName = some ci) (a b : Nat) :
     app (app (M ConLeche.natBleName []) (natLitVal M a)) (natLitVal M b) =
       M (if a ≤ b then boolTrueName else boolFalseName) [] := by
-  have hs := natLitSupported_of_ops hops (by decide) hf
+  have hs := natLitSupported_of_ops hops (by decide) hunc hf
   have hN := natLitS_mem hnh hs
   have hcl : ∀ x y, x ∈ˢ M natName [] → y ∈ˢ M natName [] →
       app (app (M ConLeche.natBleName []) (M natZeroName [])) y = M boolTrueName [] ∧
@@ -215,7 +225,7 @@ theorem natOpS_ble (hops : NatOps env M) (hnh : NatHeads env M) {ci : ConstantIn
           (app (M natSuccName []) y) =
         app (app (M ConLeche.natBleName []) x) y :=
     fun x y hx hy => by
-      have h := natClauses hops (by decide) hf hx hy
+      have h := natClauses hops (by decide) hunc hf hx hy
       simpa +decide [ConLeche.natOpEquations, natVars, setF] using h
   induction a generalizing b with
   | zero =>

@@ -380,7 +380,7 @@ theorem view_counter {pre rest : List Declaration} {I : StreamIndex}
 
 theorem view_eq {pre rest : List Declaration} {I : StreamIndex}
     (hI : IndexSpec (pre ++ rest) I) :
-    I.freeze.view pre.length = FEnv.ofParts ⟨[], []⟩ {}
+    I.freeze.view pre.length = FEnv.ofParts ⟨[], [], []⟩ {}
       { I.base with below := (recsConsts pre).length, belowRec := pre.length } [] {} := by
   refine FEnv.ext_parts rfl rfl ?_ rfl rfl
   show { I.base with below := I.firsts.getD pre.length I.next, belowRec := pre.length } = _
@@ -445,8 +445,13 @@ theorem viewTwin {pre rest : List Declaration} {I : StreamIndex} (hI : IndexSpec
     simpa [Env.empty] using streamEnv_consts pre Env.empty
   have htabs : (streamEnv pre).tables = (pre.flatMap declTables).reverse := by
     simpa [Env.empty] using streamEnv_tables pre Env.empty
+  have hunc : (streamEnv pre).natUncert = [] := by
+    let rec go : ∀ (ds : List Declaration) (E : Env), (streamEnv ds E).natUncert = E.natUncert
+      | [], _ => rfl
+      | d :: ds, E => go ds (E.pushDelta (declConstants d) (declTables d))
+    exact go pre Env.empty
   subst hfe
-  refine ⟨?_, ?_, rfl, rfl⟩
+  refine ⟨?_, ?_, rfl, rfl, hunc⟩
   · funext n
     rw [mkFEnv_find?, view_find hI, firstOcc_map]
     unfold Env.find?

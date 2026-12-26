@@ -73,7 +73,7 @@ private theorem bnd_insert (idx : Std.HashMap Name ConstantInfo) (base : FBase)
 
 private theorem pushAll_shape : ∀ (cis : List ConstantInfo) (fe : FEnv), fe.ovl = [] →
     (FEnv.pushAll cis fe).ovl = [] ∧
-    (FEnv.pushAll cis fe).env = ⟨cis.reverse ++ fe.env.consts, fe.env.tables⟩ ∧
+    (FEnv.pushAll cis fe).env = ⟨cis.reverse ++ fe.env.consts, fe.env.tables, fe.env.natUncert⟩ ∧
     ∀ n, (FEnv.pushAll cis fe).find? n
       = (cis.reverse.find? (·.name == n)).or (bnd fe.idx fe.base n)
   | [], fe, h => by
@@ -175,10 +175,11 @@ theorem classFeROvl_env {fe : FEnv} (h : fe.ovl = []) (p : BlockShape)
 
 /-- The cached operations read their index through `find?` alone. -/
 theorem sharedOpsC_congr {mode : CheckMode} {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     sharedOpsC mode fe₁ = sharedOpsC mode fe₂ := by
   unfold sharedOpsC opI opW opB opS
-  simp only [knotI_congr hfe htb]
+  simp only [knotI_congr hfe htb hu]
 
 /-- The resolution guard reads the index through `find?` alone. -/
 theorem constsResolveF_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?) :
@@ -264,10 +265,11 @@ variable (mode : CheckMode)
 
 /-- `sharedOpsRuleR` reads `fe` only through `find?` and `findTable?`. -/
 theorem sharedOpsRuleR_congr {fe₁ fe₂ : FEnv} (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     sharedOpsRuleR mode fe₁ = sharedOpsRuleR mode fe₂ := by
   unfold sharedOpsRuleR sharedOpsC opI opW opB opS
-  simp only [knotI_congr hfe htb]
+  simp only [knotI_congr hfe htb hu]
 
 /-- **The rule stage at the overlay is the rule stage at the pushes**,
 at the cached operations, on an environment without an overlay. -/
@@ -279,7 +281,8 @@ theorem classRecsRulesOk_classFeROvl {fe : FEnv} (h : fe.ovl = []) (p : BlockSha
       = classRecsRulesOk (sharedOpsRuleR mode (classFeR p Ms cvGs recCls fe))
         fe (classFeR p Ms cvGs recCls fe) g recOf cvGs recCls := by
   have hfind := classFeROvl_find? h p Ms cvGs recCls
-  rw [sharedOpsRuleR_congr mode hfind (classFeROvl_findTable? h p Ms cvGs recCls)]
+  rw [sharedOpsRuleR_congr mode hfind (classFeROvl_findTable? h p Ms cvGs recCls)
+    (congrArg Env.natUncert (classFeROvl_env h p Ms cvGs recCls))]
   exact classRecsRulesOk_congrR (funext (constsResolveF_congr hfind))
     (classFeROvl_env h p Ms cvGs recCls) g recOf cvGs recCls
 

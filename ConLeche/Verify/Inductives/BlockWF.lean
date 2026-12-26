@@ -58,7 +58,7 @@ theorem envWF_cons_blockInd {p₁ : BlockShape} {isRec : Bool} {i : Nat} {env : 
     (h3 : cvTa.type.constsResolve env = true)
     (h4 : cvTa.type.looseBVarsBounded 0 = true) (hs : LitShapeAt cvTa)
     (hz : (blockCapsAt p₁ i isRec).neverZero = true → (formerZ cvTa).isNever = true) :
-    EnvWF ⟨.indInfo cvTa (blockCapsAt p₁ i isRec) :: env.consts, env.tables⟩ :=
+    EnvWF ⟨.indInfo cvTa (blockCapsAt p₁ i isRec) :: env.consts, env.tables, env.natUncert⟩ :=
   EnvWF.cons (hs _ rfl) henv (structConstWF h1 h2 (Expr.constsResolve_mono h3) h4
     (fun _ _ _ heq => nomatch heq) (fun _ _ _ _ _ heq => nomatch heq))
     (fun cv caps heq => by cases heq; exact hz)
@@ -186,7 +186,7 @@ theorem checkBlockInds_cons_envWF {env envI : Env}
     (h : checkBlockInds (pureOps mode) env p isRec = .ok (envI, p₁))
     {j : Nat} {cvS : ConstantVal} (hj : (p.members.map (·.declared))[j]? = some cvS)
     {env' : Env} (henv : EnvWF env') (hres : cvS.type.constsResolve env' = true) :
-    EnvWF ⟨.indInfo cvS (blockCapsAt p₁ j isRec) :: env'.consts, env'.tables⟩ := by
+    EnvWF ⟨.indInfo cvS (blockCapsAt p₁ j isRec) :: env'.consts, env'.tables, env'.natUncert⟩ := by
   obtain ⟨h1, h2, -, h4, h5⟩ :=
     (checkBlockInds_declaredFacts hdecl h).1 cvS (List.mem_of_getElem? hj)
   exact envWF_cons_blockInd henv h1 h2 hres h4 h5 (blockInds_neverZero h hj)
@@ -319,8 +319,8 @@ theorem TableWF.mono {envA envB : Env}
 /-- Conses of the SAME name over dominating environments dominate. -/
 theorem find?_cons_mono {c c' : ConstantInfo} {envA envB : Env} (hn : c.name = c'.name)
     (hf : ∀ n, (envA.find? n).isSome = true → (envB.find? n).isSome = true) :
-    ∀ n, (Env.find? ⟨c :: envA.consts, envA.tables⟩ n).isSome = true →
-      (Env.find? ⟨c' :: envB.consts, envB.tables⟩ n).isSome = true := by
+    ∀ n, (Env.find? ⟨c :: envA.consts, envA.tables, envA.natUncert⟩ n).isSome = true →
+      (Env.find? ⟨c' :: envB.consts, envB.tables, envB.natUncert⟩ n).isSome = true := by
   intro n h
   rw [Env.find?_cons] at h
   rw [Env.find?_cons, ← hn]
@@ -348,7 +348,7 @@ premises, discharged per instance. -/
   | _, [], env => env
   | m, r :: rest, env =>
     consBlockRecsR R q (m + 1) rest
-      ⟨.recInfo r.1 (q.majorIdxAt m) (q.rulePrefixAt m) (R (m) r).1 (R (m) r).2 :: env.consts, env.tables⟩
+      ⟨.recInfo r.1 (q.majorIdxAt m) (q.rulePrefixAt m) (R (m) r).1 (R (m) r).2 :: env.consts, env.tables, env.natUncert⟩
 
 /-- The recursors' conses leave the tables alone. -/
 theorem consBlockRecsR_tables
@@ -431,7 +431,7 @@ theorem find?_consBlockRecsR_of_bare
     simp only [List.map_cons, consBlockRecsBare] at h
     simp only [consBlockRecsR]
     refine find?_consBlockRecsR_of_bare
-      (envA := ⟨.recInfo r0.1 (q.majorIdxAt m) (q.rulePrefixAt m) false [] :: envA.consts, envA.tables⟩) ?_ n h
+      (envA := ⟨.recInfo r0.1 (q.majorIdxAt m) (q.rulePrefixAt m) false [] :: envA.consts, envA.tables, envA.natUncert⟩) ?_ n h
     exact find?_cons_mono rfl hf
 
 /-- **What the recursors' cons holds**: the `k` recursor records, each

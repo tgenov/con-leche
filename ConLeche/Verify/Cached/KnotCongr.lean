@@ -214,10 +214,13 @@ section Level
 variable {lv : Nat}
 
 /-- `reduceNatI` reads `fe` only through `find?`. -/
-theorem reduceNatI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv) :
+theorem reduceNatI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     reduceNatI mode fe₁ eager lv = reduceNatI mode fe₂ eager lv := by
+  have his : fe₁.env.isNatUncert = fe₂.env.isNatUncert := by
+    funext c; simp [Env.isNatUncert, hu]
   funext depth e; rw [reduceNatI.eq_def, reduceNatI.eq_def]
-  simp only [FEnv.natLit_congr hfe, h, hfe]
+  simp only [FEnv.natLit_congr hfe, h, hfe, his]
 
 /-- `iotaCertsFullIAux` only threads `fe`.  By induction on the
 arguments; at each, first at the empty accumulator (where a `bvar`
@@ -544,19 +547,21 @@ theorem inferSpineIOI_congr (_hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode
     simp only [h, ih]
 
 /-- `whnfLoopI` reads `fe` only through `find?`. -/
-theorem whnfLoopI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv) :
+theorem whnfLoopI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     whnfLoopI mode fe₁ eager lv = whnfLoopI mode fe₂ eager lv := by
   funext depth n
   induction n with
   | zero => funext e; rw [whnfLoopI.eq_def, whnfLoopI.eq_def]
   | succ n ih =>
     funext e; rw [whnfLoopI.eq_def, whnfLoopI.eq_def]
-    simp only [ih, h, reduceNatI_congr hfe h, unfoldDefinitionI_congr hfe]
+    simp only [ih, h, reduceNatI_congr hfe h hu, unfoldDefinitionI_congr hfe]
 
 /-- `whnfBodyI` reads `fe` only through `find?`. -/
-theorem whnfBodyI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv) :
+theorem whnfBodyI_congr (hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     whnfBodyI mode fe₁ eager lv = whnfBodyI mode fe₂ eager lv := by
-  funext depth e; rw [whnfBodyI.eq_def, whnfBodyI.eq_def]; simp only [whnfLoopI_congr hfe h]
+  funext depth e; rw [whnfBodyI.eq_def, whnfBodyI.eq_def]; simp only [whnfLoopI_congr hfe h hu]
 
 /-- `ensureSortI` only threads `fe`. -/
 theorem ensureSortI_congr (_hfe : fe₁.find? = fe₂.find?) (h : SlotsEq mode fe₁ fe₂ lv) :
@@ -657,7 +662,8 @@ theorem lazyDeltaStepI_congr (hfe : fe₁.find? = fe₂.find?)
 
 /-- `lazyDeltaReductionI` reads `fe` only through `find?` and `findTable?`. -/
 theorem lazyDeltaReductionI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv) :
+    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     lazyDeltaReductionI mode fe₁ eager lv = lazyDeltaReductionI mode fe₂ eager lv := by
   have hoff : defeqOffsetI mode fe₁ eager lv = defeqOffsetI mode fe₂ eager lv := by
     funext depth a b; rw [defeqOffsetI.eq_def, defeqOffsetI.eq_def]; simp only [h]
@@ -666,7 +672,7 @@ theorem lazyDeltaReductionI_congr (hfe : fe₁.find? = fe₂.find?)
   | zero => funext a b; rw [lazyDeltaReductionI.eq_def, lazyDeltaReductionI.eq_def]
   | succ n ih =>
     funext a b; rw [lazyDeltaReductionI.eq_def, lazyDeltaReductionI.eq_def]
-    simp only [ih, hoff, reduceNatI_congr hfe h, lazyDeltaStepI_congr hfe htb h, h]
+    simp only [ih, hoff, reduceNatI_congr hfe h hu, lazyDeltaStepI_congr hfe htb h, h]
 
 /-- `lazyDeltaProjReductionI` reads `fe` only through `find?` and `findTable?`. -/
 theorem lazyDeltaProjReductionI_congr (hfe : fe₁.find? = fe₂.find?)
@@ -688,21 +694,23 @@ theorem defeqStuckI_congr (hfe : fe₁.find? = fe₂.find?)
 
 /-- `defeqLazyI` reads `fe` only through `find?` and `findTable?`. -/
 theorem defeqLazyI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv) :
+    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     defeqLazyI mode fe₁ eager lv = defeqLazyI mode fe₂ eager lv := by
   have hpp : defeqProjPairI mode fe₁ eager lv = defeqProjPairI mode fe₂ eager lv := by
     funext depth a b; rw [defeqProjPairI.eq_def, defeqProjPairI.eq_def]
     simp only [lazyDeltaProjReductionI_congr hfe htb h]
   funext depth a b; rw [defeqLazyI.eq_def, defeqLazyI.eq_def]
   simp only [quickDefEqI_congr hfe h, propIrrelI_congr hfe htb h,
-    lazyDeltaReductionI_congr hfe htb h, hpp, defeqStuckI_congr hfe htb h, h]
+    lazyDeltaReductionI_congr hfe htb h hu, hpp, defeqStuckI_congr hfe htb h, h]
 
 /-- `defeqBodyI` reads `fe` only through `find?` and `findTable?`. -/
 theorem defeqBodyI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv) :
+    (htb : fe₁.findTable? = fe₂.findTable?) (h : SlotsEq mode fe₁ fe₂ lv)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     defeqBodyI mode fe₁ eager lv = defeqBodyI mode fe₂ eager lv := by
   funext depth a b; rw [defeqBodyI.eq_def, defeqBodyI.eq_def]
-  simp only [ctorTargetForC_congr hfe, ctorHeadAgainstC_congr hfe, defeqLazyI_congr hfe htb h, h]
+  simp only [ctorTargetForC_congr hfe, ctorHeadAgainstC_congr hfe, defeqLazyI_congr hfe htb h hu, h]
 
 end Level
 
@@ -710,7 +718,8 @@ end Level
 
 /-- The entry points agree at every level, by induction on it (both
 towers at once: the eager entry point runs the eager tower's bodies). -/
-theorem slotsEq (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?) :
+theorem slotsEq (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     ∀ lv, SlotsEq mode fe₁ fe₂ lv := by
   intro lv
   induction lv with
@@ -725,30 +734,32 @@ theorem slotsEq (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe�
     refine ⟨fun eager => ?_, fun eager => ?_, fun eager => ?_, fun eager => ?_, fun eager => ?_⟩
     · funext c d e; rw [whnfCoreI.eq_def, whnfCoreI.eq_def]
       simp only [whnfCoreBodyI_congr hfe htb ih]
-    · funext d e; rw [whnfI.eq_def, whnfI.eq_def]; simp only [whnfBodyI_congr hfe ih]
+    · funext d e; rw [whnfI.eq_def, whnfI.eq_def]; simp only [whnfBodyI_congr hfe ih hu]
     · funext io d e; rw [inferI.eq_def, inferI.eq_def]
       simp only [inferBodyI_congr hfe htb ih, inferBodyIOI_congr hfe htb ih]
-    · funext d a b; rw [defeqI.eq_def, defeqI.eq_def]; simp only [defeqBodyI_congr hfe htb ih]
-    · funext d a b; rw [defeqEI.eq_def, defeqEI.eq_def]; simp only [defeqBodyI_congr hfe htb ih]
+    · funext d a b; rw [defeqI.eq_def, defeqI.eq_def]; simp only [defeqBodyI_congr hfe htb ih hu]
+    · funext d a b; rw [defeqEI.eq_def, defeqEI.eq_def]; simp only [defeqBodyI_congr hfe htb ih hu]
 
 /-- **The knot reads the index only through `find?` and `findTable?`**:
 its entry points, and `ensureSortI` on them, at every tower and level. -/
-theorem knotI_congr (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?) :
+theorem knotI_congr (hfe : fe₁.find? = fe₂.find?) (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     whnfCoreI mode fe₁ = whnfCoreI mode fe₂ ∧ whnfI mode fe₁ = whnfI mode fe₂ ∧
       inferI mode fe₁ = inferI mode fe₂ ∧ defeqI mode fe₁ = defeqI mode fe₂ ∧
       defeqEI mode fe₁ = defeqEI mode fe₂ ∧ ensureSortI mode fe₁ = ensureSortI mode fe₂ := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> funext eager lv
-  · exact (slotsEq hfe htb lv).1 eager
-  · exact (slotsEq hfe htb lv).2.1 eager
-  · exact (slotsEq hfe htb lv).2.2.1 eager
-  · exact (slotsEq hfe htb lv).2.2.2.1 eager
-  · exact (slotsEq hfe htb lv).2.2.2.2 eager
-  · exact ensureSortI_congr hfe (slotsEq hfe htb lv)
+  · exact (slotsEq hfe htb hu lv).1 eager
+  · exact (slotsEq hfe htb hu lv).2.1 eager
+  · exact (slotsEq hfe htb hu lv).2.2.1 eager
+  · exact (slotsEq hfe htb hu lv).2.2.2.1 eager
+  · exact (slotsEq hfe htb hu lv).2.2.2.2 eager
+  · exact ensureSortI_congr hfe (slotsEq hfe htb hu lv)
 
 /-- `opSIxC` reads `fe` only through `find?` and `findTable?`. -/
 theorem opSIxC_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+    (htb : fe₁.findTable? = fe₂.findTable?)
+    (hu : fe₁.env.natUncert = fe₂.env.natUncert := by rfl) :
     opSIxC mode fe₁ = opSIxC mode fe₂ := by
-  funext d i; unfold opSIxC; simp only [knotI_congr hfe htb]
+  funext d i; unfold opSIxC; simp only [knotI_congr hfe htb hu]
 
 end ConLeche.Cached

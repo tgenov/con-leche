@@ -140,7 +140,7 @@ theorem nestContainer_congr {env env' : Env} {C : Name}
 theorem nestContainer_cons {env : Env} {c₀ : ConstantInfo} {C : Name}
     (hfresh : env.find? c₀.name = none) (hC : (env.find? C).isSome = true)
     (hent : ctorEntry C c₀ = none) :
-    ConLeche.nestContainer (envCtx ⟨c₀ :: env.consts, env.tables⟩) C
+    ConLeche.nestContainer (envCtx ⟨c₀ :: env.consts, env.tables, env.natUncert⟩) C
       = ConLeche.nestContainer (envCtx env) C := by
   refine nestContainer_congr (ConLeche.Env.find?_cons_of_isSome hfresh hC) fun n => ?_
   simp only [ctorLook]
@@ -325,7 +325,7 @@ theorem lfpOwn_former0 {env : Env} {c₀ : ConstantInfo}
     {cv : ConstantVal} {caps : ConLeche.IndCaps} (hc : c₀ = .indInfo cv caps)
     (hcn : caps.ctors = []) {D : LfpDatum V} (hk : D.k = 1)
     (hm : D.member 0 = c₀.name) (hn : D.nctors 0 = 0) (hnd : cv.levelParams.Nodup)
-    (hp : D.nP = caps.nparams) : LfpOwn ⟨c₀ :: env.consts, env.tables⟩ D := by
+    (hp : D.nP = caps.nparams) : LfpOwn ⟨c₀ :: env.consts, env.tables, env.natUncert⟩ D := by
   subst hc
   refine lfpOwn_one (cs := []) hk hm (ConLeche.Env.find?_cons_self _ _) ?_
     ⟨caps.nparams, [], rfl, hn.symm, fun j hj => absurd hj (Nat.not_lt_zero j)⟩
@@ -445,7 +445,7 @@ grow by the new name, the new constant, if an inductive, is `Quot` or
 exempt, and, if a constructor, its head is pending or a former with an
 empty `all` (`Quot.mk`'s `Quot`). -/
 theorem LfpCover.cons {env : Env} {mp : EnvModel V env} {c₀ : ConstantInfo}
-    {mp' : EnvModel V ⟨c₀ :: env.consts, env.tables⟩} {ex ex' : List Name} (h : LfpCover mp ex)
+    {mp' : EnvModel V ⟨c₀ :: env.consts, env.tables, env.natUncert⟩} {ex ex' : List Name} (h : LfpCover mp ex)
     (hfresh : env.find? c₀.name = none) (hL : mp'.lfpBlocks = mp.lfpBlocks)
     (hex : ∀ n ∈ ex, n ∈ ex')
     (hni : ∀ cv caps, c₀ = .indInfo cv caps → c₀.name = ConLeche.quotName ∨ c₀.name ∈ ex')
